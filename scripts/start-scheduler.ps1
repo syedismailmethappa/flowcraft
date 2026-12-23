@@ -1,4 +1,5 @@
-# Starts the optional Celery Beat scheduler (requires Redis and EXECUTION_MODE=celery in backend\.env).
+﻿# Starts the optional Celery Beat scheduler (requires Redis and EXECUTION_MODE=celery in backend\.env).
+# Compatible with Windows PowerShell 5.1 and PowerShell 7+.
 
 $ErrorActionPreference = "Stop"
 
@@ -15,6 +16,9 @@ Push-Location $BackendDir
 try {
     Write-Host "Starting Celery Beat scheduler ..." -ForegroundColor Cyan
     & $VenvCelery -A config beat -l info
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
 } finally {
     Pop-Location
 }

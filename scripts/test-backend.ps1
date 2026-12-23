@@ -1,4 +1,5 @@
-# Runs Django checks and pytest test suite against config.settings.testing (in-memory SQLite).
+﻿# Runs Django checks and pytest test suite against config.settings.testing (in-memory SQLite).
+# Compatible with Windows PowerShell 5.1 and PowerShell 7+.
 
 $ErrorActionPreference = "Stop"
 
@@ -15,8 +16,14 @@ Push-Location $BackendDir
 try {
     Write-Host "Running Django checks ..." -ForegroundColor Cyan
     & $VenvPython manage.py check
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
     Write-Host "Running pytest suite ..." -ForegroundColor Cyan
     & $VenvPython -m pytest -v
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
 } finally {
     Pop-Location
 }

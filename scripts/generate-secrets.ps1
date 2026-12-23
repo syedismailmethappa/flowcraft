@@ -1,5 +1,6 @@
-# Generates missing DJANGO_SECRET_KEY and FIELD_ENCRYPTION_KEY in backend/.env.
+﻿# Generates missing DJANGO_SECRET_KEY and FIELD_ENCRYPTION_KEY in backend/.env.
 # Idempotent: existing non-empty values are NEVER overwritten so encrypted credentials remain readable.
+# Compatible with Windows PowerShell 5.1 and PowerShell 7+.
 
 $ErrorActionPreference = "Stop"
 
@@ -17,59 +18,103 @@ if (-not (Test-Path $EnvFile)) {
     Write-Host "Created backend\.env from backend\.env.example" -ForegroundColor Cyan
 }
 
-$PythonCmd = if (Test-Path $VenvPython) { $VenvPython } else { "python" }
+if (Test-Path $VenvPython) {
+    $PythonCmd = $VenvPython
+} else {
+    $PythonCmd = "python"
+}
 
 $Content = Get-Content -Path $EnvFile -Raw
-$Lines = $Content -split "`r?`n"
+if ($null -eq $Content) {
+    $Content = ""
+}
+$Lines = @($Content -split "`r?`n")
 
-function Get-EnvValue([string[]]$AllLines, [string]$Key) {
+function Get-EnvValue {
+    param(
+        [string[]]$AllLines,
+        [string]$Key
+    )
+    $escapedKey = [regex]::Escape($Key)
     foreach ($line in $AllLines) {
-        if ($line -match "^\s*$([regex]::Escape($Key))=(.*)$") {
+        if ($line -match "^\s*$escapedKey=(.*)$") {
             return $Matches[1].Trim()
         }
     }
     return ""
 }
 
-function Set-EnvValue([string[]]$AllLines, [string]$Key, [string]$Value) {
+function Set-EnvValue {
+    param(
+        [string[]]$AllLines,
+        [string]$Key,
+        [string]$Value
+    )
+    $escapedKey = [regex]::Escape($Key)
     $Updated = $false
-    $Result = foreach ($line in $AllLines) {
-        if ($line -match "^\s*$([regex]::Escape($Key))=") {
+    $Result = New-Object System.Collections.Generic.List[string]
+    foreach ($line in $AllLines) {
+        if ($line -match "^\s*$escapedKey=") {
             $Updated = $true
-            "$Key=$Value"
+            $Result.Add("$Key=$Value")
         } else {
-            $line
+            $Result.Add($line)
         }
     }
     if (-not $Updated) {
-        $Result += "$Key=$Value"
+        $Result.Add("$Key=$Value")
     }
-    return ,$Result
+    return ,$Result.ToArray()
 }
 
-$CurrentSecret = Get-EnvValue $Lines "DJANGO_SECRET_KEY"
-if ([string]::IsNullOrWhiteSpace($CurrentSecret)) {
-    $NewSecret = & $PythonCmd -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())" 2>$null
-    if (-not $NewSecret) {
-        $NewSecret = & $PythonCmd -c "import secrets; print(secrets.token_urlsafe(50))"
+function Invoke-PythonCode {
+    param([string]$Code)
+    $prevEAP = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $out = & $PythonCmd -c $Code 2>$null
+        if ($LASTEXITCODE -eq 0 -and $out) {
+            return ($out -join "").Trim()
+        }
+        return ""
+    } catch {
+        return ""
+    } finally {
+        $ErrorActionPreference = $prevEAP
     }
-    $Lines = Set-EnvValue $Lines "DJANGO_SECRET_KEY" $NewSecret.Trim()
+}
+
+$CurrentSecret = Get-EnvValue -AllLines $Lines -Key "DJANGO_SECRET_KEY"
+if ([string]::IsNullOrWhiteSpace($CurrentSecret)) {
+    $NewSecret = Invoke-PythonCode -Code "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+    if ([string]::IsNullOrWhiteSpace($NewSecret)) {
+        $NewSecret = Invoke-PythonCode -Code "import secrets; print(secrets.token_urlsafe(50))"
+    }
+    if ([string]::IsNullOrWhiteSpace($NewSecret)) {
+        throw "Failed to generate DJANGO_SECRET_KEY using Python."
+    }
+    $Lines = Set-EnvValue -AllLines $Lines -Key "DJANGO_SECRET_KEY" -Value $NewSecret
     Write-Host "Generated DJANGO_SECRET_KEY in backend\.env" -ForegroundColor Green
 } else {
-    Write-Host "DJANGO_SECRET_KEY already set — leaving unchanged." -ForegroundColor Yellow
+    Write-Host "DJANGO_SECRET_KEY already set - leaving unchanged." -ForegroundColor Yellow
 }
 
-$CurrentFernet = Get-EnvValue $Lines "FIELD_ENCRYPTION_KEY"
+$CurrentFernet = Get-EnvValue -AllLines $Lines -Key "FIELD_ENCRYPTION_KEY"
 if ([string]::IsNullOrWhiteSpace($CurrentFernet)) {
-    $NewFernet = & $PythonCmd -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())" 2>$null
-    if (-not $NewFernet) {
-        $NewFernet = & $PythonCmd -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
+    $NewFernet = Invoke-PythonCode -Code "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    if ([string]::IsNullOrWhiteSpace($NewFernet)) {
+        $NewFernet = Invoke-PythonCode -Code "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
     }
-    $Lines = Set-EnvValue $Lines "FIELD_ENCRYPTION_KEY" $NewFernet.Trim()
+    if ([string]::IsNullOrWhiteSpace($NewFernet)) {
+        throw "Failed to generate FIELD_ENCRYPTION_KEY using Python."
+    }
+    $Lines = Set-EnvValue -AllLines $Lines -Key "FIELD_ENCRYPTION_KEY" -Value $NewFernet
     Write-Host "Generated FIELD_ENCRYPTION_KEY in backend\.env" -ForegroundColor Green
 } else {
-    Write-Host "FIELD_ENCRYPTION_KEY already set — leaving unchanged (safe for existing encrypted credentials)." -ForegroundColor Yellow
+    Write-Host "FIELD_ENCRYPTION_KEY already set - leaving unchanged (safe for existing encrypted credentials)." -ForegroundColor Yellow
 }
 
-Set-Content -Path $EnvFile -Value ($Lines -join "`r`n") -Encoding UTF8
+# Write backend/.env as UTF-8 without BOM so python-dotenv parses the first key cleanly
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($EnvFile, ($Lines -join "`r`n"), $Utf8NoBom)
 Write-Host "Secret check complete." -ForegroundColor Cyan
