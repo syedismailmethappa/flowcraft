@@ -38,7 +38,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BackendStatusBanner } from '../components/BackendStatusBanner';
 import { NodeIcon } from '../components/NodeIcon';
 import { CATEGORY_META, getNodeDefinition, NODE_LIBRARY } from '../nodes/registry';
-import { credentialApi, executionApi, extractApiError, workflowApi } from '../services/api';
+import { credentialApi, executionApi, extractApiError, integrationApi, workflowApi } from '../services/api';
 import { useAppStore } from '../stores/appStore';
 import type {
   NodeCategory,
@@ -48,7 +48,7 @@ import type {
   WorkflowRecord,
 } from '../types';
 import { suggestVariables, validateExpressionSyntax } from '../utils/expression';
-import { validateWorkflowGraph } from '../utils/graphValidation';
+import { validateWorkflowGraph, type EnvCredentialValidationContext } from '../utils/graphValidation';
 import { FlowCraftNode, type FlowCraftCanvasNode } from '../workflow/FlowCraftNode';
 
 const nodeTypes = { flowcraftNode: FlowCraftNode };
@@ -140,6 +140,33 @@ function EditorInner() {
     queryFn: () => credentialApi.list(),
     enabled: isConnected,
   });
+
+  const integrationsQuery = useQuery({
+    queryKey: ['integrations-status'],
+    queryFn: () => integrationApi.list(),
+    enabled: isConnected,
+  });
+
+  const envAvailability: EnvCredentialValidationContext = useMemo(() => {
+    const items = integrationsQuery.data ?? [];
+    const statusMap = new Map(items.map((item) => [item.key, item]));
+    const geminiItem = statusMap.get('gemini');
+    const gmailItem = statusMap.get('gmail_oauth2');
+    const geminiConfigured = Boolean(geminiItem?.configured ?? health.gemini_configured);
+    const gmailConfigured = Boolean(gmailItem?.configured ?? health.gmail_configured);
+    return {
+      isConnected,
+      statusLoaded: integrationsQuery.isSuccess,
+      gemini: {
+        configured: geminiConfigured,
+        canUseEnv: Boolean(geminiConfigured && geminiItem?.can_use_env),
+      },
+      gmail_oauth2: {
+        configured: gmailConfigured,
+        canUseEnv: Boolean(gmailConfigured && gmailItem?.can_use_env),
+      },
+    };
+  }, [integrationsQuery.data, integrationsQuery.isSuccess, health.gemini_configured, health.gmail_configured, isConnected]);
 
   // Load workflow record
   useEffect(() => {
@@ -437,8 +464,8 @@ function EditorInner() {
 
   const validation = useMemo(() => {
     const g = serializeGraph();
-    return validateWorkflowGraph(g.nodes, g.edges);
-  }, [serializeGraph]);
+    return validateWorkflowGraph(g.nodes, g.edges, envAvailability);
+  }, [serializeGraph, envAvailability]);
 
   const handleRun = async () => {
     if (!isConnected) {
@@ -990,11 +1017,35 @@ function EditorInner() {
                         ? validateExpressionSyntax(value)
                         : null;
 
+                    const envAvail = param.envFallbackIntegration
+                      ? envAvailability[param.envFallbackIntegration]
+                      : null;
+                    const isConditionallyRequired = Boolean(
+                      param.required ||
+                        (param.envFallbackIntegration &&
+                          isConnected &&
+                          envAvailability.statusLoaded &&
+                          !(envAvail?.configured && envAvail?.canUseEnv))
+                    );
+                    const credentialPlaceholder = (() => {
+                      if (!isConnected) return 'Connect Django to load vault';
+                      if (param.envFallbackIntegration && envAvailability.statusLoaded && envAvail) {
+                        if (envAvail.configured && envAvail.canUseEnv) {
+                          return 'Use default environment credentials';
+                        }
+                        if (envAvail.configured && !envAvail.canUseEnv) {
+                          return 'Select credential (env default restricted)...';
+                        }
+                        return 'Select credential (not configured in .env)...';
+                      }
+                      return 'Select credential...';
+                    })();
+
                     return (
                       <div key={param.key} className="space-y-1">
                         <label className="block text-[11px] font-medium text-[var(--fc-text-muted)]">
                           {param.label}
-                          {param.required && <span className="text-[#EF4444] ml-0.5">*</span>}
+                          {isConditionallyRequired && <span className="text-[#EF4444] ml-0.5">*</span>}
                         </label>
 
                         {param.type === 'select' ? (
@@ -1018,18 +1069,35 @@ function EditorInner() {
                             <span>Enabled</span>
                           </label>
                         ) : param.type === 'credential' ? (
-                          <select
-                            value={String(value)}
-                            onChange={(e) => updateSelectedConfig(param.key, e.target.value)}
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-xs"
-                          >
-                            <option value="">{isConnected ? 'Select credential (or .env default)...' : 'Connect Django to load vault'}</option>
-                            {(credentialsQuery.data ?? [])
-                              .filter((c) => !param.credentialTypes || param.credentialTypes.includes(c.credential_type))
-                              .map((c) => (
-                                <option key={c.id} value={c.id}>{c.name} ({c.masked_identifier})</option>
-                              ))}
-                          </select>
+                          <div className="space-y-1">
+                            <select
+                              value={String(value)}
+                              onChange={(e) => updateSelectedConfig(param.key, e.target.value)}
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-xs"
+                            >
+                              <option value="">{credentialPlaceholder}</option>
+                              {(credentialsQuery.data ?? [])
+                                .filter((c) => !param.credentialTypes || param.credentialTypes.includes(c.credential_type))
+                                .map((c) => (
+                                  <option key={c.id} value={c.id}>{c.name} ({c.masked_identifier})</option>
+                                ))}
+                            </select>
+                            {param.envFallbackIntegration && isConnected && envAvailability.statusLoaded && envAvail && !String(value).trim() && (
+                              envAvail.configured && envAvail.canUseEnv ? (
+                                <p className="text-[10px] text-[#16A34A] dark:text-[#4ADE80]">
+                                  Authorized to use backend .env credentials by default.
+                                </p>
+                              ) : envAvail.configured && !envAvail.canUseEnv ? (
+                                <p className="text-[10px] text-[#D97706] dark:text-[#FBBF24]">
+                                  Shared backend credentials are restricted to authorized accounts. Select or add a saved credential.
+                                </p>
+                              ) : (
+                                <p className="text-[10px] text-[#DC2626] dark:text-[#F87171]">
+                                  No default backend credential configured. Add one in the Credentials Vault.
+                                </p>
+                              )
+                            )}
+                          </div>
                         ) : param.type === 'textarea' || param.type === 'json' || param.type === 'expression' ? (
                           <textarea
                             rows={param.type === 'json' ? 4 : 3}

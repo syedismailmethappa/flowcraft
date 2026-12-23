@@ -10,6 +10,101 @@ from django.conf import settings
 
 
 TRIGGER_TYPES = {"manual_trigger", "webhook_trigger", "schedule_trigger"}
+GEMINI_NODE_TYPES = {
+    "gemini_ai",
+    "text_summarizer",
+    "text_classifier",
+    "text_generator",
+    "information_extractor",
+    "sentiment_analysis",
+    "structured_json",
+}
+GMAIL_NODE_TYPES = {"gmail_send"}
+NODE_CREDENTIAL_REQUIREMENTS: dict[str, tuple[str, str]] = {
+    **{t: ("gemini_api_key", "Gemini Credential") for t in GEMINI_NODE_TYPES},
+    **{t: ("gmail_oauth2", "Gmail OAuth2 Credential") for t in GMAIL_NODE_TYPES},
+}
+
+
+def validate_node_credentials(
+    nodes: list[dict[str, Any]],
+    *,
+    workspace_id: str | None = None,
+    user=None,
+) -> list[str]:
+    """Validate explicit credential references and authorized env fallback consistently."""
+    from apps.credentials.models import Credential
+    from apps.integrations.services import (
+        is_gemini_env_configured,
+        is_gmail_env_configured,
+        user_can_use_env_credentials,
+        workspace_can_use_env_credentials,
+    )
+
+    errors: list[str] = []
+    if user is not None:
+        can_use_env = user_can_use_env_credentials(user)
+    elif workspace_id is not None:
+        can_use_env = workspace_can_use_env_credentials(workspace_id)
+    else:
+        can_use_env = False
+
+    env_configured = {
+        "gemini_api_key": is_gemini_env_configured(),
+        "gmail_oauth2": is_gmail_env_configured(),
+    }
+
+    for node in nodes:
+        data = node.get("data") or {}
+        node_type = str(data.get("nodeType", ""))
+        label = str(data.get("label") or node_type)
+        config = data.get("config") or {}
+        cred_id = str(config.get("credential_id") or "").strip()
+
+        req = NODE_CREDENTIAL_REQUIREMENTS.get(node_type)
+        if not req:
+            # For non-required credential nodes (e.g. HTTP nodes), still validate explicit credential_id
+            if cred_id and workspace_id:
+                try:
+                    exists = Credential.objects.filter(id=cred_id, workspace_id=workspace_id).exists()
+                except Exception:
+                    exists = False
+                if not exists:
+                    errors.append(f'Node "{label}" references a credential that does not exist in your workspace.')
+            continue
+
+        expected_type, field_label = req
+        if cred_id:
+            if not workspace_id:
+                continue
+            try:
+                cred = Credential.objects.filter(id=cred_id, workspace_id=workspace_id).first()
+            except Exception:
+                cred = None
+            if not cred:
+                errors.append(
+                    f'Node "{label}" references a "{field_label}" that does not exist in your workspace.'
+                )
+            elif cred.credential_type != expected_type:
+                errors.append(
+                    f'Node "{label}" has a credential type mismatch for "{field_label}" (expected {expected_type}).'
+                )
+            continue
+
+        # No explicit credential selected -> check backend .env fallback authorization
+        if env_configured.get(expected_type, False):
+            if not can_use_env:
+                errors.append(
+                    f'Node "{label}" requires a saved "{field_label}". '
+                    "Shared backend environment credentials are restricted to authorized accounts."
+                )
+        else:
+            errors.append(
+                f'Node "{label}" is missing required field "{field_label}". '
+                "Select a saved credential in the Credentials Vault or configure backend .env credentials."
+            )
+
+    return errors
 
 
 @dataclass
@@ -22,7 +117,13 @@ class GraphValidationResult:
     outgoing: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
 
-def validate_graph(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> GraphValidationResult:
+def validate_graph(
+    nodes: list[dict[str, Any]],
+    edges: list[dict[str, Any]],
+    *,
+    workspace_id: str | None = None,
+    user=None,
+) -> GraphValidationResult:
     errors: list[str] = []
 
     if not nodes:
@@ -84,6 +185,9 @@ def validate_graph(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> 
 
     if len(order) != len(node_map):
         errors.append("Cycle detected. Only directed acyclic graphs (DAGs) are supported.")
+
+    if workspace_id is not None or user is not None:
+        errors.extend(validate_node_credentials(nodes, workspace_id=workspace_id, user=user))
 
     return GraphValidationResult(
         valid=len(errors) == 0,

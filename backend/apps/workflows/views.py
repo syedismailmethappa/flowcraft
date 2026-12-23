@@ -120,7 +120,12 @@ class WorkflowViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def validate(self, request, pk=None):
         wf = self.get_object()
-        result = validate_graph(wf.graph_nodes or [], wf.graph_edges or [])
+        result = validate_graph(
+            wf.graph_nodes or [],
+            wf.graph_edges or [],
+            workspace_id=str(wf.workspace_id),
+            user=request.user,
+        )
         return Response(
             {
                 "valid": result.valid,
@@ -137,6 +142,7 @@ class WorkflowViewSet(viewsets.ModelViewSet):
             workflow=wf,
             trigger_type="manual",
             trigger_input=trigger_input if isinstance(trigger_input, dict) else {},
+            actor_user=request.user,
         )
         return Response(WorkflowExecutionSerializer(execution).data)
 
@@ -157,9 +163,16 @@ class WorkflowViewSet(viewsets.ModelViewSet):
             out = registered.handler(
                 data.get("config") or {},
                 {"input": input_payload, "nodes": {}, "workflow": {"id": str(wf.id)}, "execution": {"id": "test-node"}},
-                {"workspace_id": str(wf.workspace_id), "execution_id": "test-node", "node_id": node_id},
+                {
+                    "workspace_id": str(wf.workspace_id),
+                    "execution_id": "test-node",
+                    "node_id": node_id,
+                    "actor_user": request.user,
+                },
             )
             return Response({"ok": True, "node_id": node_id, "output": out})
+        except PermissionError as exc:
+            return Response({"ok": False, "node_id": node_id, "error": str(exc)}, status=403)
         except Exception as exc:
             return Response({"ok": False, "node_id": node_id, "error": str(exc)}, status=400)
 

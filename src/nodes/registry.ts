@@ -172,7 +172,8 @@ export const NODE_LIBRARY: NodeDefinition[] = [
         label: 'Gemini Credential',
         type: 'credential',
         credentialTypes: ['gemini_api_key'],
-        description: 'Optional if GEMINI_API_KEY is set in backend .env.',
+        envFallbackIntegration: 'gemini',
+        description: 'Optional when GEMINI_API_KEY is configured and authorized for your account.',
       },
       {
         key: 'model',
@@ -223,7 +224,7 @@ export const NODE_LIBRARY: NodeDefinition[] = [
     requiresCredential: ['gemini_api_key'],
     helpText: 'Uses Google Gemini on the backend with a summarization system instruction.',
     parameters: [
-      { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'] },
+      { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'], envFallbackIntegration: 'gemini' },
       { key: 'text', label: 'Source Text', type: 'expression', required: true, defaultValue: '{{input.text}}' },
       {
         key: 'style',
@@ -250,7 +251,7 @@ export const NODE_LIBRARY: NodeDefinition[] = [
     requiresCredential: ['gemini_api_key'],
     helpText: 'Returns structured JSON with label and rationale.',
     parameters: [
-      { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'] },
+      { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'], envFallbackIntegration: 'gemini' },
       { key: 'text', label: 'Text to Classify', type: 'expression', required: true, defaultValue: '{{input.message}}' },
       { key: 'categories', label: 'Categories (comma separated)', type: 'string', required: true, defaultValue: 'billing, technical, sales, feedback' },
     ],
@@ -267,7 +268,7 @@ export const NODE_LIBRARY: NodeDefinition[] = [
     requiresCredential: ['gemini_api_key'],
     helpText: 'Supports dynamic expressions referencing upstream node outputs.',
     parameters: [
-      { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'] },
+      { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'], envFallbackIntegration: 'gemini' },
       { key: 'instructions', label: 'Writing Brief', type: 'expression', required: true, defaultValue: 'Write a concise status update for {{input.topic}}.' },
       {
         key: 'tone',
@@ -294,7 +295,7 @@ export const NODE_LIBRARY: NodeDefinition[] = [
     requiresCredential: ['gemini_api_key'],
     helpText: 'Requests structured JSON extraction from Gemini.',
     parameters: [
-      { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'] },
+      { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'], envFallbackIntegration: 'gemini' },
       { key: 'text', label: 'Input Text', type: 'expression', required: true, defaultValue: '{{input.body}}' },
       { key: 'fields', label: 'Target Fields', type: 'string', required: true, defaultValue: 'name, email, company, priority' },
     ],
@@ -311,7 +312,7 @@ export const NODE_LIBRARY: NodeDefinition[] = [
     requiresCredential: ['gemini_api_key'],
     helpText: 'Returns JSON with sentiment label and explanation.',
     parameters: [
-      { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'] },
+      { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'], envFallbackIntegration: 'gemini' },
       { key: 'text', label: 'Text', type: 'expression', required: true, defaultValue: '{{input.feedback}}' },
     ],
   },
@@ -327,7 +328,7 @@ export const NODE_LIBRARY: NodeDefinition[] = [
     requiresCredential: ['gemini_api_key'],
     helpText: 'Validates returned JSON against your JSON Schema before passing downstream.',
     parameters: [
-      { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'] },
+      { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'], envFallbackIntegration: 'gemini' },
       { key: 'prompt', label: 'Prompt', type: 'expression', required: true, defaultValue: '{{input.prompt}}' },
       {
         key: 'schema',
@@ -572,7 +573,14 @@ export const NODE_LIBRARY: NodeDefinition[] = [
     requiresCredential: ['gmail_oauth2'],
     helpText: 'Uses official Gmail API OAuth2 on the backend. Never auto-sends unsolicited bulk mail.',
     parameters: [
-      { key: 'credential_id', label: 'Gmail OAuth2 Credential', type: 'credential', required: true, credentialTypes: ['gmail_oauth2'] },
+      {
+        key: 'credential_id',
+        label: 'Gmail OAuth2 Credential',
+        type: 'credential',
+        credentialTypes: ['gmail_oauth2'],
+        envFallbackIntegration: 'gmail_oauth2',
+        description: 'Optional when backend Gmail OAuth2 environment credentials are configured and authorized for your account.',
+      },
       { key: 'to', label: 'Recipient', type: 'expression', required: true, defaultValue: '{{input.email}}' },
       { key: 'subject', label: 'Subject', type: 'expression', required: true, defaultValue: 'Update from FlowCraft AI' },
       { key: 'reply_to', label: 'Reply-To', type: 'expression', defaultValue: '' },

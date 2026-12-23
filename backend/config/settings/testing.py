@@ -3,6 +3,7 @@
 from .base import *  # noqa: F401,F403
 
 DEBUG = True
+ALLOW_ENV_CREDENTIALS_IN_LOCAL_DEV = False
 SECRET_KEY = "test-only-secret-key-not-for-production-use-flowcraft-ai"
 FIELD_ENCRYPTION_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="  # valid 32-byte urlsafe b64 test key
 EXECUTION_MODE = "sync"

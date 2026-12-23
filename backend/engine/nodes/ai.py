@@ -12,19 +12,40 @@ from engine.expressions import render_value
 from engine.registry import register_node
 
 
-def _get_gemini_client(config: dict[str, Any], workspace_id: str):
+def _get_gemini_client(config: dict[str, Any], meta: dict[str, Any]):
+    from apps.integrations.services import (
+        is_gemini_env_configured,
+        user_can_use_env_credentials,
+        workspace_can_use_env_credentials,
+    )
+
     api_key = ""
-    cred_id = config.get("credential_id")
+    workspace_id = str(meta.get("workspace_id", ""))
+    cred_id = str(config.get("credential_id") or "").strip()
     if cred_id:
-        secret = resolve_credential_secret(str(cred_id), workspace_id, expected_type="gemini_api_key")
+        secret = resolve_credential_secret(cred_id, workspace_id, expected_type="gemini_api_key")
         api_key = str(secret.get("api_key", "")).strip()
-    if not api_key:
-        api_key = getattr(settings, "GEMINI_API_KEY", "").strip()
-    if not api_key:
-        raise ValueError(
-            "Gemini API key is not configured. Add a Gemini credential in the Credentials Vault "
-            "or set GEMINI_API_KEY in backend/.env."
+        if not api_key:
+            raise ValueError("Selected Gemini credential does not contain a valid API key.")
+    else:
+        if not is_gemini_env_configured():
+            raise ValueError(
+                "Gemini API key is not configured. Add a Gemini credential in the Credentials Vault "
+                "or set GEMINI_API_KEY in backend/.env."
+            )
+        actor_user = meta.get("actor_user")
+        authorized = (
+            user_can_use_env_credentials(actor_user)
+            if actor_user is not None
+            else workspace_can_use_env_credentials(workspace_id)
         )
+        if not authorized:
+            raise PermissionError(
+                "You are not authorized to use shared backend Gemini environment credentials. "
+                "Select a saved Gemini credential in your Credentials Vault."
+            )
+        api_key = str(getattr(settings, "GEMINI_API_KEY", "")).strip()
+
     try:
         from google import genai
     except ImportError as exc:
@@ -42,7 +63,7 @@ def _call_gemini(
     json_output: bool = False,
     json_schema: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    client = _get_gemini_client(config, meta["workspace_id"])
+    client = _get_gemini_client(config, meta)
     model = str(config.get("model") or getattr(settings, "GEMINI_DEFAULT_MODEL", "gemini-helium")).strip()
     max_tokens = int(config.get("max_output_tokens") or 1024)
 

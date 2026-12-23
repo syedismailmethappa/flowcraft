@@ -8,7 +8,7 @@ from apps.workflows.models import Workflow
 from engine.executor import execute_workflow_graph
 
 
-def execute_existing_record(execution: WorkflowExecution) -> WorkflowExecution:
+def execute_existing_record(execution: WorkflowExecution, *, actor_user=None) -> WorkflowExecution:
     workflow = execution.workflow
     execution.status = "running"
     execution.started_at = timezone.now()
@@ -42,6 +42,7 @@ def execute_existing_record(execution: WorkflowExecution) -> WorkflowExecution:
         nodes=workflow.graph_nodes or [],
         edges=workflow.graph_edges or [],
         trigger_input=execution.trigger_input or {},
+        actor_user=actor_user,
         is_cancelled=is_cancelled,
         on_node_record=on_node_record,
     )
@@ -65,6 +66,7 @@ def run_workflow_execution(
     trigger_type: str = "manual",
     trigger_input: dict[str, Any] | None = None,
     idempotency_key: str = "",
+    actor_user=None,
 ) -> WorkflowExecution:
     if idempotency_key:
         existing = WorkflowExecution.objects.filter(
@@ -89,4 +91,4 @@ def run_workflow_execution(
         execute_workflow_task.delay(str(execution.id))
         return execution
 
-    return execute_existing_record(execution)
+    return execute_existing_record(execution, actor_user=actor_user)

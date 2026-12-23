@@ -5,6 +5,7 @@ from django.core.exceptions import ImproperlyConfigured
 import os
 
 DEBUG = False
+ALLOW_ENV_CREDENTIALS_IN_LOCAL_DEV = False
 
 if not SECRET_KEY:  # noqa: F405
     raise ImproperlyConfigured("DJANGO_SECRET_KEY environment variable must be set in production.")

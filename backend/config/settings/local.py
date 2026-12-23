@@ -17,6 +17,9 @@ CELERY_TASK_ALWAYS_EAGER = EXECUTION_MODE == "sync"
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 SECURE_SSL_REDIRECT = False
 
+# Allow local dev fallback when ENV_CREDENTIAL_ALLOWED_EMAILS is empty (DEBUG=True only)
+ALLOW_ENV_CREDENTIALS_IN_LOCAL_DEV = env_bool("ALLOW_ENV_CREDENTIALS_IN_LOCAL_DEV", True)  # noqa: F405
+
 # Use standard staticfiles storage locally so collectstatic is not required
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

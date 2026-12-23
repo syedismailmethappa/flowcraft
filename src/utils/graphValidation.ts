@@ -1,6 +1,18 @@
 import type { WorkflowGraphEdge, WorkflowGraphNode } from '../types';
 import { getNodeDefinition } from '../nodes/registry';
 
+export interface EnvIntegrationAvailability {
+  configured: boolean;
+  canUseEnv: boolean;
+}
+
+export interface EnvCredentialValidationContext {
+  isConnected: boolean;
+  statusLoaded: boolean;
+  gemini: EnvIntegrationAvailability;
+  gmail_oauth2: EnvIntegrationAvailability;
+}
+
 export interface GraphValidationResult {
   valid: boolean;
   errors: string[];
@@ -10,7 +22,8 @@ export interface GraphValidationResult {
 
 export function validateWorkflowGraph(
   nodes: WorkflowGraphNode[],
-  edges: WorkflowGraphEdge[]
+  edges: WorkflowGraphEdge[],
+  envContext?: EnvCredentialValidationContext
 ): GraphValidationResult {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -72,7 +85,34 @@ export function validateWorkflowGraph(
   for (const n of nodes) {
     const def = getNodeDefinition(n.data.nodeType);
     for (const param of def.parameters) {
-      if (param.required) {
+      if (param.envFallbackIntegration) {
+        const val = n.data.config?.[param.key];
+        const hasExplicit = val !== undefined && val !== null && String(val).trim() !== '';
+        if (!hasExplicit) {
+          if (envContext && envContext.isConnected && envContext.statusLoaded) {
+            const avail = envContext[param.envFallbackIntegration];
+            if (avail.configured && avail.canUseEnv) {
+              // Authorized to use backend .env fallback
+            } else if (avail.configured && !avail.canUseEnv) {
+              errors.push(
+                `Node "${n.data.label}" requires a saved "${param.label}". Shared backend environment credentials are restricted to authorized accounts.`
+              );
+            } else {
+              errors.push(
+                `Node "${n.data.label}" is missing required field "${param.label}". Select a saved credential in the Credentials Vault or configure backend .env credentials.`
+              );
+            }
+          } else if (envContext && envContext.isConnected && !envContext.statusLoaded) {
+            warnings.push(
+              `Checking backend environment credential authorization for node "${n.data.label}".`
+            );
+          } else {
+            warnings.push(
+              `Node "${n.data.label}" has no saved "${param.label}" selected. Connect to Django to verify default environment credential access.`
+            );
+          }
+        }
+      } else if (param.required) {
         const val = n.data.config?.[param.key];
         if (val === undefined || val === null || String(val).trim() === '') {
           errors.push(`Node "${n.data.label}" is missing required field "${param.label}".`);

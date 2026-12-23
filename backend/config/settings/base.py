@@ -232,6 +232,13 @@ GOOGLE_GMAIL_CLIENT_ID = os.getenv("GOOGLE_GMAIL_CLIENT_ID", "").strip()
 GOOGLE_GMAIL_CLIENT_SECRET = os.getenv("GOOGLE_GMAIL_CLIENT_SECRET", "").strip()
 GOOGLE_GMAIL_REFRESH_TOKEN = os.getenv("GOOGLE_GMAIL_REFRESH_TOKEN", "").strip()
 
+# Restrict shared backend .env credentials (Gmail OAuth2 / Gemini) to authorized accounts.
+# Staff/superusers and emails in ENV_CREDENTIAL_ALLOWED_EMAILS are authorized.
+ENV_CREDENTIAL_ALLOWED_EMAILS = [
+    email.lower() for email in env_list("ENV_CREDENTIAL_ALLOWED_EMAILS", "")
+]
+ALLOW_ENV_CREDENTIALS_IN_LOCAL_DEV = env_bool("ALLOW_ENV_CREDENTIALS_IN_LOCAL_DEV", False)
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

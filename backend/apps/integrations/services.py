@@ -8,6 +8,69 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.conf import settings
+
+
+def is_gemini_env_configured() -> bool:
+    """Return True when GEMINI_API_KEY is configured in the backend environment."""
+    return bool(str(getattr(settings, "GEMINI_API_KEY", "") or "").strip())
+
+
+def is_gmail_env_configured() -> bool:
+    """Return True when all three Gmail OAuth2 backend environment variables are set."""
+    return bool(
+        str(getattr(settings, "GOOGLE_GMAIL_CLIENT_ID", "") or "").strip()
+        and str(getattr(settings, "GOOGLE_GMAIL_CLIENT_SECRET", "") or "").strip()
+        and str(getattr(settings, "GOOGLE_GMAIL_REFRESH_TOKEN", "") or "").strip()
+    )
+
+
+def user_can_use_env_credentials(user) -> bool:
+    """Determine whether a user is authorized to use shared backend .env credentials.
+
+    Fail-closed policy:
+    - Unauthenticated or inactive users are never allowed.
+    - Django staff/superusers are allowed.
+    - Users whose lowercase email appears in ENV_CREDENTIAL_ALLOWED_EMAILS are allowed.
+    - In local DEBUG mode ONLY, when ALLOW_ENV_CREDENTIALS_IN_LOCAL_DEV is True AND
+      ENV_CREDENTIAL_ALLOWED_EMAILS is empty, authenticated active users are allowed.
+      Production settings hardcode ALLOW_ENV_CREDENTIALS_IN_LOCAL_DEV = False and DEBUG = False.
+    """
+    if user is None or not getattr(user, "is_authenticated", False) or not getattr(user, "is_active", False):
+        return False
+
+    if getattr(user, "is_superuser", False) or getattr(user, "is_staff", False):
+        return True
+
+    allowed_emails = {
+        str(e).strip().lower()
+        for e in (getattr(settings, "ENV_CREDENTIAL_ALLOWED_EMAILS", []) or [])
+        if str(e).strip()
+    }
+    user_email = str(getattr(user, "email", "") or "").strip().lower()
+    if allowed_emails:
+        return user_email in allowed_emails
+
+    return bool(
+        getattr(settings, "DEBUG", False)
+        and getattr(settings, "ALLOW_ENV_CREDENTIALS_IN_LOCAL_DEV", False)
+    )
+
+
+def workspace_can_use_env_credentials(workspace_id: str | None) -> bool:
+    """Authorize background/webhook runs against the owning user of the workspace."""
+    if not workspace_id:
+        return False
+    try:
+        from apps.workspaces.models import Workspace
+
+        ws = Workspace.objects.select_related("owner").filter(id=workspace_id).first()
+        if not ws or not ws.owner:
+            return False
+        return user_can_use_env_credentials(ws.owner)
+    except Exception:
+        return False
+
 
 def test_gemini_connection(api_key: str, model: str | None = None) -> dict[str, Any]:
     """Validate a Gemini API key and verify access to the configured model."""

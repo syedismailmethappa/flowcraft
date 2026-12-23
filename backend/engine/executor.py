@@ -36,13 +36,14 @@ def execute_workflow_graph(
     nodes: list[dict[str, Any]],
     edges: list[dict[str, Any]],
     trigger_input: dict[str, Any],
+    actor_user=None,
     is_cancelled: callable | None = None,
     on_node_record: callable | None = None,
     max_retries: int = 2,
 ) -> dict[str, Any]:
     """Execute a saved workflow DAG synchronously and return detailed node records."""
     ensure_registry_loaded()
-    graph = validate_graph(nodes, edges)
+    graph = validate_graph(nodes, edges, workspace_id=workspace_id, user=actor_user)
     if not graph.valid:
         return {
             "status": "failed",
@@ -170,8 +171,21 @@ def execute_workflow_graph(
 
         while attempts <= allowed_retries:
             try:
-                output = registered.handler(config, exec_context, {"workspace_id": workspace_id, "execution_id": execution_id, "node_id": node_id})
+                output = registered.handler(
+                    config,
+                    exec_context,
+                    {
+                        "workspace_id": workspace_id,
+                        "execution_id": execution_id,
+                        "node_id": node_id,
+                        "actor_user": actor_user,
+                    },
+                )
                 last_error = None
+                break
+            except PermissionError as exc:
+                last_error = str(exc)
+                attempts += 1
                 break
             except Exception as exc:
                 last_error = str(exc)

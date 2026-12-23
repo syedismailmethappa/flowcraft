@@ -29,6 +29,7 @@ export interface NodeParamDefinition {
   description?: string;
   options?: Array<{ label: string; value: string }>;
   credentialTypes?: CredentialType[];
+  envFallbackIntegration?: 'gemini' | 'gmail_oauth2';
   min?: number;
   max?: number;
 }
@@ -266,6 +267,7 @@ export interface IntegrationStatusRecord {
   key: string;
   name: string;
   configured: boolean;
+  can_use_env?: boolean;
   default_model?: string;
   backend?: string;
   dev_allowlist?: string[];

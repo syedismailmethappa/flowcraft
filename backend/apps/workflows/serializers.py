@@ -28,3 +28,49 @@ class WorkflowSerializer(serializers.ModelSerializer):
 
     def get_node_count(self, obj) -> int:
         return len(obj.graph_nodes or [])
+
+    def validate_nodes(self, nodes):
+        if not isinstance(nodes, list):
+            raise serializers.ValidationError("Nodes must be a list.")
+
+        request = self.context.get("request")
+        if not request or not getattr(request, "user", None) or not request.user.is_authenticated:
+            return nodes
+
+        from apps.common.workspace import get_user_workspace
+        from apps.credentials.models import Credential
+        from engine.graph import NODE_CREDENTIAL_REQUIREMENTS
+
+        ws = get_user_workspace(request.user)
+        if not ws:
+            return nodes
+
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            data = node.get("data") or {}
+            node_type = str(data.get("nodeType", ""))
+            label = str(data.get("label") or node_type)
+            config = data.get("config") or {}
+            cred_id = str(config.get("credential_id") or "").strip()
+            if not cred_id:
+                # Allow empty credential_id on draft save; validate/execute enforces fallback auth
+                continue
+
+            try:
+                cred = Credential.objects.filter(id=cred_id, workspace=ws).first()
+            except Exception:
+                cred = None
+
+            if not cred:
+                raise serializers.ValidationError(
+                    f'Node "{label}" references a credential that does not exist in your workspace.'
+                )
+
+            req = NODE_CREDENTIAL_REQUIREMENTS.get(node_type)
+            if req and cred.credential_type != req[0]:
+                raise serializers.ValidationError(
+                    f'Node "{label}" has a credential type mismatch for "{req[1]}" (expected {req[0]}).'
+                )
+
+        return nodes

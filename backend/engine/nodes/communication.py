@@ -40,19 +40,41 @@ def _gmail_send(config: dict[str, Any], context: dict[str, Any], meta: dict[str,
     if not recipient or "@" not in recipient:
         raise ValueError("A valid recipient email address is required.")
 
-    cred_id = config.get("credential_id")
+    from apps.integrations.services import (
+        is_gmail_env_configured,
+        user_can_use_env_credentials,
+        workspace_can_use_env_credentials,
+    )
+
+    workspace_id = str(meta.get("workspace_id", ""))
+    cred_id = str(config.get("credential_id") or "").strip()
     if cred_id:
-        secret = resolve_credential_secret(str(cred_id), meta["workspace_id"], expected_type="gmail_oauth2")
+        secret = resolve_credential_secret(cred_id, workspace_id, expected_type="gmail_oauth2")
         client_id = str(secret.get("client_id", "")).strip()
         client_secret = str(secret.get("client_secret", "")).strip()
         refresh_token = str(secret.get("refresh_token", "")).strip()
+        if not (client_id and client_secret and refresh_token):
+            raise ValueError("Selected Gmail OAuth2 credential is missing required fields.")
     else:
-        client_id = settings.GOOGLE_GMAIL_CLIENT_ID
-        client_secret = settings.GOOGLE_GMAIL_CLIENT_SECRET
-        refresh_token = settings.GOOGLE_GMAIL_REFRESH_TOKEN
-
-    if not (client_id and client_secret and refresh_token):
-        raise ValueError("Gmail OAuth2 credentials are incomplete. Configure a Gmail credential or backend/.env variables.")
+        if not is_gmail_env_configured():
+            raise ValueError(
+                "Gmail OAuth2 credentials are incomplete or not configured. "
+                "Select a saved Gmail credential in the Credentials Vault or configure GOOGLE_GMAIL_* in backend/.env."
+            )
+        actor_user = meta.get("actor_user")
+        authorized = (
+            user_can_use_env_credentials(actor_user)
+            if actor_user is not None
+            else workspace_can_use_env_credentials(workspace_id)
+        )
+        if not authorized:
+            raise PermissionError(
+                "You are not authorized to use shared backend Gmail OAuth2 environment credentials. "
+                "Select a saved Gmail credential in your Credentials Vault."
+            )
+        client_id = str(settings.GOOGLE_GMAIL_CLIENT_ID).strip()
+        client_secret = str(settings.GOOGLE_GMAIL_CLIENT_SECRET).strip()
+        refresh_token = str(settings.GOOGLE_GMAIL_REFRESH_TOKEN).strip()
 
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
