@@ -23,7 +23,10 @@ interface AppState {
   setCommandOpen: (open: boolean) => void;
 
   apiOrigin: string;
+  defaultApiOrigin: string;
+  hasCustomApiOrigin: boolean;
   setApiOrigin: (origin: string) => void;
+  resetApiOrigin: () => void;
 
   backendHealth: BackendHealth;
   setBackendHealth: (health: BackendHealth) => void;
@@ -48,12 +51,71 @@ interface AppState {
   dismissToast: (id: string) => void;
 }
 
-const DEFAULT_API_ORIGIN =
-  (import.meta.env.VITE_API_ORIGIN as string | undefined) || 'http://127.0.0.1:8000';
+export function normalizeApiOrigin(raw: string | undefined | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    // Strip accidental /api, /api/v1, or /api/health suffixes and trailing slashes
+    let cleanPath = parsed.pathname.replace(/\/+$/, '');
+    cleanPath = cleanPath.replace(/\/api(?:\/v1|\/health)?$/i, '');
+    return `${parsed.origin}${cleanPath}`.replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
+}
 
+export function normalizeWsOrigin(raw: string | undefined | null, fallbackApiOrigin: string): string {
+  const candidate = (raw ?? '').trim();
+  if (candidate) {
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol === 'ws:' || parsed.protocol === 'wss:') {
+        return parsed.origin;
+      }
+    } catch {
+      // fall through to derive from API origin
+    }
+  }
+  const normalizedApi = normalizeApiOrigin(fallbackApiOrigin) ?? 'http://127.0.0.1:8000';
+  return normalizedApi.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
+}
+
+export const DEFAULT_API_ORIGIN =
+  normalizeApiOrigin(import.meta.env.VITE_API_ORIGIN as string | undefined) ?? 'http://127.0.0.1:8000';
+
+export const DEFAULT_WS_ORIGIN = normalizeWsOrigin(
+  import.meta.env.VITE_WS_ORIGIN as string | undefined,
+  DEFAULT_API_ORIGIN
+);
+
+const API_ORIGIN_KEY = 'flowcraft_api_origin_v1';
 const DRAFTS_KEY = 'flowcraft_local_preview_drafts_v1';
 const THEME_KEY = 'flowcraft_theme_v1';
 const RECENT_NODES_KEY = 'flowcraft_recent_nodes_v1';
+
+function loadInitialApiOrigin(): { origin: string; isCustom: boolean } {
+  try {
+    const saved = localStorage.getItem(API_ORIGIN_KEY);
+    if (!saved) return { origin: DEFAULT_API_ORIGIN, isCustom: false };
+    const normalized = normalizeApiOrigin(saved);
+    if (!normalized) {
+      localStorage.removeItem(API_ORIGIN_KEY);
+      return { origin: DEFAULT_API_ORIGIN, isCustom: false };
+    }
+    if (normalized === DEFAULT_API_ORIGIN) {
+      localStorage.removeItem(API_ORIGIN_KEY);
+      return { origin: DEFAULT_API_ORIGIN, isCustom: false };
+    }
+    return { origin: normalized, isCustom: true };
+  } catch {
+    return { origin: DEFAULT_API_ORIGIN, isCustom: false };
+  }
+}
+
+const INITIAL_API_ORIGIN = loadInitialApiOrigin();
 
 function loadInitialTheme(): 'dark' | 'light' {
   try {
@@ -120,8 +182,31 @@ export const useAppStore = create<AppState>((set, get) => ({
   commandOpen: false,
   setCommandOpen: (open) => set({ commandOpen: open }),
 
-  apiOrigin: DEFAULT_API_ORIGIN,
-  setApiOrigin: (origin) => set({ apiOrigin: origin.replace(/\/+$/, '') }),
+  apiOrigin: INITIAL_API_ORIGIN.origin,
+  defaultApiOrigin: DEFAULT_API_ORIGIN,
+  hasCustomApiOrigin: INITIAL_API_ORIGIN.isCustom,
+  setApiOrigin: (origin) => {
+    const normalized = normalizeApiOrigin(origin) ?? DEFAULT_API_ORIGIN;
+    const isCustom = normalized !== DEFAULT_API_ORIGIN;
+    try {
+      if (isCustom) {
+        localStorage.setItem(API_ORIGIN_KEY, normalized);
+      } else {
+        localStorage.removeItem(API_ORIGIN_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    set({ apiOrigin: normalized, hasCustomApiOrigin: isCustom });
+  },
+  resetApiOrigin: () => {
+    try {
+      localStorage.removeItem(API_ORIGIN_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    set({ apiOrigin: DEFAULT_API_ORIGIN, hasCustomApiOrigin: false });
+  },
 
   backendHealth: { status: 'offline', checkedAt: 0 },
   setBackendHealth: (health) => set({ backendHealth: health }),

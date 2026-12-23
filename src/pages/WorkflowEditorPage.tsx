@@ -118,6 +118,7 @@ function EditorInner() {
   const [running, setRunning] = useState(false);
   const [activeExecution, setActiveExecution] = useState<WorkflowExecutionRecord | null>(null);
   const [nodeTestOutput, setNodeTestOutput] = useState<Record<string, unknown> | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowCraftCanvasNode>(STARTER_NODES);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(STARTER_EDGES);
@@ -351,7 +352,7 @@ function EditorInner() {
     };
   }, [nodes, edges]);
 
-  const handleSave = useCallback(async () => {
+  const handleSave = useCallback(async (): Promise<{ ok: true; id: string } | { ok: false; error: string }> => {
     setSaving(true);
     const graph = serializeGraph();
     try {
@@ -368,6 +369,7 @@ function EditorInner() {
           setDirty(false);
           pushToast({ title: 'Saved to Django database', variant: 'success' });
           navigate(`/app/workflows/${created.id}`, { replace: true });
+          return { ok: true, id: created.id };
         } else {
           await workflowApi.update(workflowId, {
             name,
@@ -378,6 +380,7 @@ function EditorInner() {
           });
           setDirty(false);
           pushToast({ title: 'Workflow saved', variant: 'success' });
+          return { ok: true, id: workflowId };
         }
       } else {
         const now = new Date().toISOString();
@@ -407,9 +410,12 @@ function EditorInner() {
         if (isNew) {
           navigate(`/app/workflows/${workflowId}`, { replace: true });
         }
+        return { ok: true, id: workflowId };
       }
     } catch (err) {
-      pushToast({ title: 'Save failed', description: extractApiError(err), variant: 'error' });
+      const msg = extractApiError(err);
+      pushToast({ title: 'Save failed', description: msg, variant: 'error' });
+      return { ok: false, error: msg };
     } finally {
       setSaving(false);
     }
@@ -483,11 +489,15 @@ function EditorInner() {
       return;
     }
     setRunning(true);
+    setRunError(null);
     setBottomOpen(true);
     try {
-      await handleSave();
-      const targetId = workflowId;
-      const execution = await workflowApi.execute(targetId, {});
+      const saveResult = await handleSave();
+      if (!saveResult.ok) {
+        setRunError(`Could not save workflow before running: ${saveResult.error}`);
+        return;
+      }
+      const execution = await workflowApi.execute(saveResult.id, {});
       setActiveExecution(execution);
       const nodeResults = execution.node_executions ?? [];
       setNodes((nds) =>
@@ -506,13 +516,18 @@ function EditorInner() {
             : n;
         })
       );
+      if (execution.status === 'failed' && execution.error_summary) {
+        setRunError(execution.error_summary);
+      }
       pushToast({
         title: `Execution ${execution.status}`,
         description: execution.error_summary ?? `Completed in ${execution.duration_ms ?? 0} ms`,
         variant: execution.status === 'completed' ? 'success' : 'error',
       });
     } catch (err) {
-      pushToast({ title: 'Execution failed', description: extractApiError(err), variant: 'error' });
+      const msg = extractApiError(err);
+      setRunError(msg);
+      pushToast({ title: 'Execution failed', description: msg, variant: 'error' });
     } finally {
       setRunning(false);
     }
@@ -525,7 +540,9 @@ function EditorInner() {
       setActiveExecution(updated);
       pushToast({ title: 'Execution cancelled', variant: 'info' });
     } catch (err) {
-      pushToast({ title: 'Cancel failed', description: extractApiError(err), variant: 'error' });
+      const msg = extractApiError(err);
+      setRunError(msg);
+      pushToast({ title: 'Cancel failed', description: msg, variant: 'error' });
     }
   };
 
@@ -535,13 +552,25 @@ function EditorInner() {
       pushToast({ title: 'Backend required to test nodes', variant: 'warning' });
       return;
     }
+    setRunError(null);
     setBottomOpen(true);
     try {
-      const res = await workflowApi.testNode(workflowId, { node_id: selectedNodeId, input: {} });
+      let targetId = workflowId;
+      if (isNew || workflowId.startsWith('local-') || dirty) {
+        const saveResult = await handleSave();
+        if (!saveResult.ok) {
+          setRunError(`Could not save workflow before testing node: ${saveResult.error}`);
+          return;
+        }
+        targetId = saveResult.id;
+      }
+      const res = await workflowApi.testNode(targetId, { node_id: selectedNodeId, input: {} });
       setNodeTestOutput(res);
       pushToast({ title: 'Node test complete', variant: 'success' });
     } catch (err) {
-      pushToast({ title: 'Node test failed', description: extractApiError(err), variant: 'error' });
+      const msg = extractApiError(err);
+      setRunError(msg);
+      pushToast({ title: 'Node test failed', description: msg, variant: 'error' });
     }
   };
 
@@ -895,6 +924,11 @@ function EditorInner() {
                   {validation.warnings.map((w) => (
                     <p key={w} className="text-[#B45309] dark:text-[#FBBF24]">• {w}</p>
                   ))}
+                  {integrationsQuery.isError && (
+                    <p className="text-[#DC2626] dark:text-[#F87171]">
+                      • Could not load integration status: {extractApiError(integrationsQuery.error)}
+                    </p>
+                  )}
                   {!isConnected && (
                     <p className="text-[var(--fc-text-muted)] pt-2">
                       Real node execution requires the local Django engine. No fake timers or simulated outputs are used in preview mode.
@@ -904,6 +938,11 @@ function EditorInner() {
 
                 <div className="space-y-2">
                   <p className="font-semibold text-[var(--fc-text)]">Output & Logs (JSON)</p>
+                  {runError && (
+                    <div className="p-2.5 rounded-lg bg-[#EF4444]/10 border border-[#EF4444]/30 text-[#DC2626] dark:text-[#FCA5A5] font-mono-tabular text-[11px]">
+                      {runError}
+                    </div>
+                  )}
                   {running ? (
                     <div className="flex items-center gap-2 text-[var(--fc-text-muted)]">
                       <Loader2 className="w-3.5 h-3.5 animate-spin" /> Executing in Django...
@@ -916,11 +955,11 @@ function EditorInner() {
                     <pre className="p-3 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border)] font-mono-tabular text-[11px] overflow-x-auto max-h-[160px]">
                       {JSON.stringify(nodeTestOutput, null, 2)}
                     </pre>
-                  ) : (
+                  ) : !runError ? (
                     <p className="text-[var(--fc-text-subtle)]">
                       Run the workflow or test a node when connected to inspect real JSON output.
                     </p>
-                  )}
+                  ) : null}
                 </div>
               </div>
             )}

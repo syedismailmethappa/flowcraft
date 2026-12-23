@@ -4,6 +4,7 @@ from datetime import timedelta
 import os
 from pathlib import Path
 import dj_database_url
+from corsheaders.defaults import default_headers
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -21,9 +22,16 @@ def env_list(name: str, default: str = "") -> list[str]:
     return [item.strip() for item in os.getenv(name, default).split(",") if item.strip()]
 
 
+def env_origins(name: str, default: str = "") -> list[str]:
+    return [item.rstrip("/") for item in env_list(name, default)]
+
+
 DEBUG = env_bool("DJANGO_DEBUG", False)
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "").strip()
-ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+ALLOWED_HOSTS = [
+    item.replace("http://", "").replace("https://", "").split("/")[0].split(":")[0]
+    for item in env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -129,13 +137,14 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
-CORS_ALLOWED_ORIGINS = env_list(
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+CORS_ALLOWED_ORIGINS = env_origins(
     "CORS_ALLOWED_ORIGINS",
     "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173",
 )
 CORS_ALLOW_CREDENTIALS = True
-CSRF_TRUSTED_ORIGINS = env_list(
+CORS_ALLOW_HEADERS = (*default_headers, "idempotency-key", "x-flowcraft-signature")
+CSRF_TRUSTED_ORIGINS = env_origins(
     "CSRF_TRUSTED_ORIGINS",
     "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173",
 )

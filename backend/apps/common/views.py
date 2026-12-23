@@ -28,19 +28,20 @@ class HealthCheckView(APIView):
         )
         redis_configured = bool(getattr(settings, "REDIS_URL", ""))
 
-        return Response(
-            {
-                "status": "ok" if db_ok else "unhealthy",
-                "service": "flowcraft-django",
-                "version": "1.0.0",
-                "database": "connected" if db_ok else "unavailable",
-                "database_engine": db_engine,
-                "execution_mode": settings.EXECUTION_MODE,
-                "gemini_configured": gemini_configured,
-                "gmail_configured": gmail_configured,
-                "redis_configured": redis_configured,
-                "redis": "configured" if redis_configured else "not configured",
-                "time_zone": settings.TIME_ZONE,
-            },
-            status=200 if db_ok else 503,
-        )
+        payload = {
+            "status": "ok" if db_ok else "unhealthy",
+            "service": "flowcraft-django",
+            "version": "1.0.0",
+            "database": "connected" if db_ok else "unavailable",
+            "database_engine": db_engine,
+            "execution_mode": settings.EXECUTION_MODE,
+            "gemini_configured": gemini_configured,
+            "gmail_configured": gmail_configured,
+            "redis_configured": redis_configured,
+            "redis": "configured" if redis_configured else "not configured",
+            "time_zone": settings.TIME_ZONE,
+        }
+        if not db_ok:
+            payload["detail"] = "Database connection is unavailable."
+
+        return Response(payload, status=200 if db_ok else 503)

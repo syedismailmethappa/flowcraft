@@ -128,22 +128,41 @@ export function DashboardLayout({ title, children }: { title?: string; children:
           {!sidebarCollapsed ? (
             <div className="text-xs text-[var(--fc-text-muted)] space-y-1 px-1">
               <p className="font-medium text-[var(--fc-text)]">
-                {backendHealth.status === 'ok' ? 'Backend Connected' : 'Local Preview Mode'}
+                {backendHealth.status === 'ok'
+                  ? 'Backend Connected'
+                  : backendHealth.status === 'error'
+                    ? 'Backend Error'
+                    : 'Local Preview Mode'}
               </p>
               <p className="font-mono-tabular text-[11px] text-[var(--fc-text-subtle)] truncate">
                 {backendHealth.status === 'ok'
                   ? `${backendHealth.database} · ${backendHealth.execution_mode}`
-                  : 'Django server offline'}
+                  : backendHealth.status === 'error'
+                    ? `HTTP ${backendHealth.httpStatus ?? 'ERR'}`
+                    : 'Django server offline'}
               </p>
             </div>
           ) : (
-            <div className="flex justify-center" title={backendHealth.status === 'ok' ? 'Backend Connected' : 'Local Preview Mode'}>
+            <div
+              className="flex justify-center"
+              title={
+                backendHealth.status === 'ok'
+                  ? 'Backend Connected'
+                  : backendHealth.status === 'error'
+                    ? 'Backend Error'
+                    : 'Local Preview Mode'
+              }
+            >
               <span
                 className={`text-[10px] font-mono-tabular font-semibold ${
-                  backendHealth.status === 'ok' ? 'text-[#22C55E]' : 'text-[#F59E0B]'
+                  backendHealth.status === 'ok'
+                    ? 'text-[#22C55E]'
+                    : backendHealth.status === 'error'
+                      ? 'text-[#EF4444]'
+                      : 'text-[#F59E0B]'
                 }`}
               >
-                {backendHealth.status === 'ok' ? 'API' : 'PRV'}
+                {backendHealth.status === 'ok' ? 'API' : backendHealth.status === 'error' ? 'ERR' : 'PRV'}
               </span>
             </div>
           )}

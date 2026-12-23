@@ -1,5 +1,5 @@
-import axios, { AxiosError } from 'axios';
-import { useAppStore } from '../stores/appStore';
+import axios, { AxiosError, AxiosHeaders } from 'axios';
+import { normalizeApiOrigin, useAppStore } from '../stores/appStore';
 import type {
   ActivityLogRecord,
   BackendHealth,
@@ -16,67 +16,187 @@ import type {
   WorkflowTemplateRecord,
 } from '../types';
 
+export const EXECUTION_TIMEOUT_MS = 125000;
+const HEALTH_TIMEOUT_MS = 6000;
+
+const AUTH_NO_REFRESH_PATHS = [
+  '/api/v1/auth/login/',
+  '/api/v1/auth/register/',
+  '/api/v1/auth/token/refresh/',
+  '/api/v1/auth/password-reset/',
+  '/api/v1/auth/password-reset/confirm/',
+  '/api/v1/auth/verify-email/',
+];
+
 export const apiClient = axios.create({
-  timeout: 12000,
+  timeout: 15000,
   headers: { 'Content-Type': 'application/json' },
 });
 
 apiClient.interceptors.request.use((config) => {
-  const { apiOrigin, accessToken } = useAppStore.getState();
-  config.baseURL = apiOrigin;
+  const { apiOrigin, defaultApiOrigin, accessToken } = useAppStore.getState();
+  const baseOrigin = normalizeApiOrigin(apiOrigin) ?? defaultApiOrigin;
+  config.baseURL = baseOrigin;
+
+  // Guard against accidental duplicate /api or /api/v1 prefixes
+  if (typeof config.url === 'string') {
+    config.url = config.url
+      .replace(/^\/+api\/v1\/api\/v1\//i, '/api/v1/')
+      .replace(/^\/+api\/api\//i, '/api/');
+  }
+
   if (accessToken) {
-    config.headers.Authorization = `Bearer ${accessToken}`;
+    const headers = AxiosHeaders.from(config.headers);
+    headers.set('Authorization', `Bearer ${accessToken}`);
+    config.headers = headers;
   }
   return config;
 });
+
+// Single-flight refresh promise prevents concurrent 401 responses from racing
+// against SimpleJWT ROTATE_REFRESH_TOKENS + BLACKLIST_AFTER_ROTATION.
+let inflightRefresh: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (inflightRefresh) {
+    return inflightRefresh;
+  }
+  inflightRefresh = (async () => {
+    const { refreshToken, apiOrigin, defaultApiOrigin, user, setSession, clearSession } =
+      useAppStore.getState();
+    if (!refreshToken || !user) {
+      return null;
+    }
+    const baseOrigin = normalizeApiOrigin(apiOrigin) ?? defaultApiOrigin;
+    try {
+      const res = await axios.post(
+        `${baseOrigin}/api/v1/auth/token/refresh/`,
+        { refresh: refreshToken },
+        { timeout: 10000 }
+      );
+      const nextAccess = typeof res.data?.access === 'string' ? res.data.access : '';
+      if (!nextAccess) {
+        clearSession();
+        return null;
+      }
+      const nextRefresh =
+        typeof res.data?.refresh === 'string' ? res.data.refresh : refreshToken;
+      setSession(nextAccess, nextRefresh, user);
+      return nextAccess;
+    } catch (refreshErr) {
+      // Only clear session if the backend explicitly rejected the refresh token (401/403).
+      if (axios.isAxiosError(refreshErr) && refreshErr.response && [401, 403].includes(refreshErr.response.status)) {
+        clearSession();
+      }
+      return null;
+    } finally {
+      inflightRefresh = null;
+    }
+  })();
+  return inflightRefresh;
+}
 
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const originalRequest = error.config as (typeof error.config & { _retry?: boolean }) | undefined;
-    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
+    const reqUrl = originalRequest?.url ?? '';
+    const isAuthBypassPath = AUTH_NO_REFRESH_PATHS.some((path) => reqUrl.includes(path));
+
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isAuthBypassPath
+    ) {
       originalRequest._retry = true;
-      const { refreshToken, apiOrigin, user, setSession, clearSession } = useAppStore.getState();
-      if (refreshToken && user) {
-        try {
-          const res = await axios.post(`${apiOrigin}/api/v1/auth/token/refresh/`, {
-            refresh: refreshToken,
-          });
-          setSession(res.data.access, res.data.refresh ?? refreshToken, user);
-          originalRequest.headers = originalRequest.headers ?? {};
-          originalRequest.headers.Authorization = `Bearer ${res.data.access}`;
-          return apiClient.request(originalRequest);
-        } catch {
-          clearSession();
-        }
+      const nextAccess = await refreshAccessToken();
+      if (nextAccess) {
+        const headers = AxiosHeaders.from(originalRequest.headers);
+        headers.set('Authorization', `Bearer ${nextAccess}`);
+        originalRequest.headers = headers;
+        return apiClient.request(originalRequest);
       }
     }
     return Promise.reject(error);
   }
 );
 
+function formatDrfErrors(errors: unknown): string {
+  if (!errors) return '';
+  if (typeof errors === 'string') return errors;
+  if (Array.isArray(errors)) {
+    return errors.map((item) => (typeof item === 'string' ? item : JSON.stringify(item))).join(' ');
+  }
+  if (typeof errors === 'object') {
+    const parts: string[] = [];
+    for (const [key, val] of Object.entries(errors as Record<string, unknown>)) {
+      const msg = formatDrfErrors(val);
+      if (msg) {
+        parts.push(key === 'non_field_errors' ? msg : `${key}: ${msg}`);
+      }
+    }
+    return parts.join('; ');
+  }
+  return '';
+}
+
 export function extractApiError(err: unknown): string {
   if (axios.isAxiosError(err)) {
-    const data = err.response?.data as Record<string, unknown> | undefined;
-    if (data && typeof data.detail === 'string') return data.detail;
-    if (data && typeof data.error === 'string') return data.error;
-    if (data && typeof data.message === 'string') return data.message;
-    if (!err.response) {
-      return 'Unable to reach the Django backend. Start it locally or check Settings -> Backend URL.';
+    const status = err.response?.status;
+    const statusPrefix = status ? `HTTP ${status}: ` : '';
+
+    if (err.response) {
+      const data = err.response.data;
+      if (data && typeof data === 'object') {
+        const record = data as Record<string, unknown>;
+        const nested = formatDrfErrors(record.errors);
+        if (typeof record.detail === 'string' && record.detail.trim()) {
+          return nested ? `${statusPrefix}${record.detail} (${nested})` : `${statusPrefix}${record.detail}`;
+        }
+        if (typeof record.error === 'string' && record.error.trim()) {
+          return `${statusPrefix}${record.error}`;
+        }
+        if (typeof record.message === 'string' && record.message.trim()) {
+          return `${statusPrefix}${record.message}`;
+        }
+        const flattened = formatDrfErrors(record);
+        if (flattened) {
+          return `${statusPrefix}${flattened}`;
+        }
+      } else if (typeof data === 'string' && data.trim()) {
+        const stripped = data.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+        if (stripped) {
+          return `${statusPrefix}${stripped.slice(0, 240)}`;
+        }
+      }
+      return `${statusPrefix}${err.response.statusText || 'Server returned an error.'}`;
     }
-    return `Request failed with status ${err.response.status}`;
+
+    const activeOrigin = normalizeApiOrigin(useAppStore.getState().apiOrigin) ?? useAppStore.getState().defaultApiOrigin;
+    if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT' || /timeout/i.test(err.message)) {
+      return `Request timed out waiting for the Django backend at ${activeOrigin}. Check backend logs or try again.`;
+    }
+    if (err.code === 'ERR_CANCELED') {
+      return 'Request was cancelled.';
+    }
+    const pageOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+    const corsHint = pageOrigin ? ` and CORS allows ${pageOrigin}` : '';
+    return `Unable to reach the Django backend at ${activeOrigin}. Confirm it is running locally${corsHint}, or check Settings -> Backend URL.`;
   }
   return err instanceof Error ? err.message : 'Unexpected error occurred';
 }
 
 export async function checkBackendHealth(overrideOrigin?: string): Promise<BackendHealth> {
-  const origin = (overrideOrigin ?? useAppStore.getState().apiOrigin).replace(/\/+$/, '');
+  const { apiOrigin, defaultApiOrigin, setBackendHealth } = useAppStore.getState();
+  const origin = normalizeApiOrigin(overrideOrigin ?? apiOrigin) ?? defaultApiOrigin;
   try {
-    const res = await axios.get(`${origin}/api/health/`, { timeout: 2500 });
+    const res = await axios.get(`${origin}/api/health/`, { timeout: HEALTH_TIMEOUT_MS });
     const data = res.data as Record<string, unknown>;
     if (data && data.status === 'ok') {
       const health: BackendHealth = {
         status: 'ok',
+        httpStatus: res.status,
         service: String(data.service ?? 'flowcraft-django'),
         version: String(data.version ?? '1.0'),
         database: String(data.database ?? 'configured'),
@@ -89,17 +209,34 @@ export async function checkBackendHealth(overrideOrigin?: string): Promise<Backe
         time_zone: String(data.time_zone ?? 'Asia/Kolkata'),
         checkedAt: Date.now(),
       };
-      useAppStore.getState().setBackendHealth(health);
+      setBackendHealth(health);
       return health;
     }
-    throw new Error('Unexpected health payload');
-  } catch (error) {
+    const detail =
+      typeof data?.detail === 'string'
+        ? data.detail
+        : typeof data?.database === 'string' && data.database !== 'connected'
+          ? `Database status: ${data.database}`
+          : 'Unexpected health payload from backend.';
     const health: BackendHealth = {
-      status: 'offline',
+      status: 'error',
+      httpStatus: res.status,
+      database: typeof data?.database === 'string' ? data.database : undefined,
+      checkedAt: Date.now(),
+      error: `HTTP ${res.status}: ${detail}`,
+    };
+    setBackendHealth(health);
+    return health;
+  } catch (error) {
+    const hasHttpResponse = axios.isAxiosError(error) && Boolean(error.response);
+    const httpStatus = axios.isAxiosError(error) ? error.response?.status : undefined;
+    const health: BackendHealth = {
+      status: hasHttpResponse ? 'error' : 'offline',
+      httpStatus,
       checkedAt: Date.now(),
       error: extractApiError(error),
     };
-    useAppStore.getState().setBackendHealth(health);
+    setBackendHealth(health);
     return health;
   }
 }
@@ -170,11 +307,17 @@ export const workflowApi = {
     return res.data as { valid: boolean; errors: string[]; execution_order: string[] };
   },
   async execute(id: string, inputPayload: Record<string, unknown> = {}) {
-    const res = await apiClient.post(`/api/v1/workflows/${id}/execute/`, { input: inputPayload });
+    const res = await apiClient.post(
+      `/api/v1/workflows/${id}/execute/`,
+      { input: inputPayload },
+      { timeout: EXECUTION_TIMEOUT_MS }
+    );
     return res.data as WorkflowExecutionRecord;
   },
   async testNode(id: string, payload: { node_id: string; input: Record<string, unknown> }) {
-    const res = await apiClient.post(`/api/v1/workflows/${id}/test-node/`, payload);
+    const res = await apiClient.post(`/api/v1/workflows/${id}/test-node/`, payload, {
+      timeout: EXECUTION_TIMEOUT_MS,
+    });
     return res.data as Record<string, unknown>;
   },
   async exportJson(id: string) {

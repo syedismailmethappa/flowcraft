@@ -1,13 +1,20 @@
-import { Eye, EyeOff, Loader2, ServerOff } from 'lucide-react';
+import { Eye, EyeOff, Loader2, RefreshCw, ServerOff } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BrandMark } from '../components/BrandMark';
-import { authApi, extractApiError } from '../services/api';
+import { authApi, checkBackendHealth, extractApiError } from '../services/api';
 import { useAppStore } from '../stores/appStore';
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   const health = useAppStore((s) => s.backendHealth);
   const apiOrigin = useAppStore((s) => s.apiOrigin);
+  const [checking, setChecking] = useState(false);
+
+  const handleRetry = async () => {
+    setChecking(true);
+    await checkBackendHealth();
+    setChecking(false);
+  };
 
   return (
     <div className="min-h-screen surface-base flex flex-col justify-center items-center px-4 py-12">
@@ -26,15 +33,34 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: str
           {health.status !== 'ok' && (
             <div className="mt-5 p-3 rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-xs text-[var(--fc-text)] flex items-start gap-2.5">
               <ServerOff className="w-4 h-4 text-[#B45309] dark:text-[#F59E0B] shrink-0 mt-0.5" />
-              <div>
-                <p className="font-medium">Django backend offline</p>
-                <p className="text-[var(--fc-text-muted)] mt-0.5">
-                  Authentication requires the local Django server at <span className="font-mono-tabular">{apiOrigin}</span>. You can still{' '}
-                  <Link to="/app" className="text-[#7C3AED] dark:text-[#A78BFA] underline">
-                    inspect the UI in preview mode
-                  </Link>
-                  .
+              <div className="space-y-1.5 min-w-0 flex-1">
+                <p className="font-medium">
+                  {health.status === 'error'
+                    ? `Django backend error${health.httpStatus ? ` (HTTP ${health.httpStatus})` : ''}`
+                    : 'Django backend offline'}
                 </p>
+                <p className="text-[var(--fc-text-muted)] break-words">
+                  {health.status === 'error'
+                    ? health.error
+                    : `Authentication requires the local Django server at ${apiOrigin}.`}
+                </p>
+                <div className="flex flex-wrap items-center gap-3 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleRetry()}
+                    disabled={checking}
+                    className="inline-flex items-center gap-1 font-medium text-[#7C3AED] dark:text-[#A78BFA] hover:underline disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${checking ? 'animate-spin' : ''}`} />
+                    <span>{checking ? 'Checking...' : 'Retry'}</span>
+                  </button>
+                  <Link to="/app/settings" className="text-[#7C3AED] dark:text-[#A78BFA] underline">
+                    Backend URL
+                  </Link>
+                  <Link to="/app" className="text-[var(--fc-text-muted)] underline">
+                    Preview mode
+                  </Link>
+                </div>
               </div>
             </div>
           )}
@@ -68,7 +94,7 @@ export function SignInPage() {
     setLoading(true);
     try {
       const data = await authApi.login({ email, password });
-      setSession(data.access, rememberMe ? data.refresh : data.refresh, data.user);
+      setSession(data.access, data.refresh, data.user);
       pushToast({ title: 'Signed in to workspace', variant: 'success' });
       navigate('/app');
     } catch (err) {

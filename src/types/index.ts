@@ -248,7 +248,8 @@ export interface UserProfile {
 }
 
 export interface BackendHealth {
-  status: 'ok' | 'offline';
+  status: 'ok' | 'error' | 'offline';
+  httpStatus?: number;
   service?: string;
   version?: string;
   database?: string;

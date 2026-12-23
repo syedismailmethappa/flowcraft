@@ -323,7 +323,11 @@ export function OverviewPage() {
               <div className="flex justify-between py-1.5 border-b border-[var(--fc-border)]">
                 <dt className="text-[var(--fc-text-muted)]">Django API</dt>
                 <dd className="font-mono-tabular text-[var(--fc-text)]">
-                  {health.status === 'ok' ? 'Connected' : 'Offline (Preview Mode)'}
+                  {health.status === 'ok'
+                    ? 'Connected'
+                    : health.status === 'error'
+                      ? `Error${health.httpStatus ? ` (HTTP ${health.httpStatus})` : ''}`
+                      : 'Offline (Preview Mode)'}
                 </dd>
               </div>
               <div className="flex justify-between py-1.5 border-b border-[var(--fc-border)]">

@@ -29,15 +29,23 @@ export function BackendStatusBanner({ compact = false }: { compact?: boolean }) 
     return null;
   }
 
+  const isBackendError = health.status === 'error';
+
   return (
     <div className="px-4 py-2.5 border-b border-[var(--fc-border)] bg-[#F59E0B]/10 dark:bg-[#F59E0B]/8 text-[var(--fc-text)] flex flex-wrap items-center justify-between gap-3 text-xs">
       <div className="flex items-center gap-2.5 min-w-0">
         <ServerOff className="w-4 h-4 text-[#B45309] dark:text-[#F59E0B] shrink-0" />
         <p className="leading-snug">
-          <span className="font-semibold">Preview mode</span>
+          <span className="font-semibold">
+            {isBackendError
+              ? `Backend error${health.httpStatus ? ` (HTTP ${health.httpStatus})` : ''}`
+              : 'Preview mode'}
+          </span>
           <span className="mx-1.5 text-[var(--fc-text-subtle)]">·</span>
           <span className="text-[var(--fc-text-muted)]">
-            Django backend unreachable at <span className="font-mono-tabular">{apiOrigin}</span>. Canvas drafting and templates work locally; live workflow execution is disabled until Django is running.
+            {isBackendError
+              ? health.error ?? `Django backend at ${apiOrigin} returned an error.`
+              : `Django backend unreachable at ${apiOrigin}. Canvas drafting and templates work locally; live workflow execution is disabled until Django is running.`}
           </span>
         </p>
       </div>
@@ -52,11 +60,11 @@ export function BackendStatusBanner({ compact = false }: { compact?: boolean }) 
           <span>{checking ? 'Checking' : 'Retry'}</span>
         </button>
         <Link
-          to="/app/docs"
+          to="/app/settings"
           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] transition-colors whitespace-nowrap shrink-0"
         >
           <Settings className="w-3 h-3" />
-          <span>Setup Guide</span>
+          <span>Settings</span>
         </Link>
       </div>
     </div>
