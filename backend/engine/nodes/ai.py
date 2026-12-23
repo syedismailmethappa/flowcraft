@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import re
 from typing import Any
 
 from django.conf import settings
@@ -10,6 +12,28 @@ from django.conf import settings
 from apps.credentials.services import resolve_credential_secret
 from engine.expressions import render_value
 from engine.registry import register_node
+
+logger = logging.getLogger(__name__)
+
+_NON_RETRYABLE_STATUS_CODES = {400, 401, 403, 404}
+_NON_RETRYABLE_MSG_RE = re.compile(
+    r"\b(?:400|401|403|404)\b|INVALID_ARGUMENT|API_KEY_INVALID|UNAUTHENTICATED|PERMISSION_DENIED|NOT_FOUND",
+    re.IGNORECASE,
+)
+
+
+class GeminiNonRetryableError(RuntimeError):
+    """Raised for Gemini client errors (HTTP 400/401/403/404) that must not be retried."""
+
+    retryable = False
+
+
+def _is_non_retryable_error(exc: Exception) -> bool:
+    for attr in ("code", "status_code"):
+        val = getattr(exc, attr, None)
+        if isinstance(val, int) and val in _NON_RETRYABLE_STATUS_CODES:
+            return True
+    return bool(_NON_RETRYABLE_MSG_RE.search(str(exc)))
 
 
 def _get_gemini_client(config: dict[str, Any], meta: dict[str, Any]):
@@ -63,9 +87,11 @@ def _call_gemini(
     json_output: bool = False,
     json_schema: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    client = _get_gemini_client(config, meta)
-    model = str(config.get("model") or getattr(settings, "GEMINI_DEFAULT_MODEL", "gemini-helium")).strip()
+    from apps.integrations.services import normalize_gemini_model
+
+    model = normalize_gemini_model(config.get("model"))
     max_tokens = int(config.get("max_output_tokens") or 1024)
+    client = _get_gemini_client(config, meta)
 
     try:
         from google.genai import types
@@ -77,6 +103,9 @@ def _call_gemini(
             cfg_kwargs["response_mime_type"] = "application/json"
             if json_schema:
                 cfg_kwargs["response_schema"] = json_schema
+
+        # Never log API keys or credentials; log resolved model identifier with repr() for diagnostics.
+        logger.info("Executing Gemini node_id=%r model=%r", meta.get("node_id"), model)
 
         response = client.models.generate_content(
             model=model,
@@ -93,16 +122,37 @@ def _call_gemini(
             except json.JSONDecodeError as exc:
                 raise RuntimeError(f"Gemini returned invalid JSON: {exc}") from exc
         return result
-    except RuntimeError:
+    except (GeminiNonRetryableError, ValueError, PermissionError, RuntimeError):
         raise
     except Exception as exc:
         msg = str(exc)
-        if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
+        upper = msg.upper()
+        exc_code = next(
+            (getattr(exc, attr) for attr in ("code", "status_code") if isinstance(getattr(exc, attr, None), int)),
+            None,
+        )
+        if exc_code == 429 or re.search(r"\b429\b", msg) or "RESOURCE_EXHAUSTED" in upper:
             raise RuntimeError("Gemini quota exhausted or rate limit hit. Retry later or check billing.") from exc
-        if "401" in msg or "403" in msg or "API_KEY_INVALID" in msg:
-            raise RuntimeError("Gemini API key was rejected. Verify your credential in the vault.") from exc
-        if "404" in msg or "NOT_FOUND" in msg:
-            raise RuntimeError(f"Gemini model '{model}' was not found or is unavailable.") from exc
+        if (
+            exc_code in {401, 403}
+            or re.search(r"\b(?:401|403)\b", msg)
+            or "API_KEY_INVALID" in upper
+            or "UNAUTHENTICATED" in upper
+            or "PERMISSION_DENIED" in upper
+        ):
+            raise GeminiNonRetryableError(
+                "Gemini API key was rejected (HTTP 401/403). Verify your credential in the vault."
+            ) from exc
+        if exc_code == 404 or re.search(r"\b404\b", msg) or "NOT_FOUND" in upper:
+            raise GeminiNonRetryableError(
+                f"Gemini model {model!r} was not found or is unavailable (HTTP 404)."
+            ) from exc
+        if exc_code == 400 or re.search(r"\b400\b", msg) or "INVALID_ARGUMENT" in upper:
+            raise GeminiNonRetryableError(
+                f"Gemini rejected the request for model {model!r} (HTTP 400): {msg}"
+            ) from exc
+        if _is_non_retryable_error(exc):
+            raise GeminiNonRetryableError(f"Gemini request failed for model {model!r}: {msg}") from exc
         raise RuntimeError(f"Gemini request failed: {msg}") from exc
 
 

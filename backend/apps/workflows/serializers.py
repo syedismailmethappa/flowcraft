@@ -39,7 +39,8 @@ class WorkflowSerializer(serializers.ModelSerializer):
 
         from apps.common.workspace import get_user_workspace
         from apps.credentials.models import Credential
-        from engine.graph import NODE_CREDENTIAL_REQUIREMENTS
+        from apps.integrations.services import normalize_gemini_model
+        from engine.graph import GEMINI_NODE_TYPES, NODE_CREDENTIAL_REQUIREMENTS
 
         ws = get_user_workspace(request.user)
         if not ws:
@@ -52,7 +53,14 @@ class WorkflowSerializer(serializers.ModelSerializer):
             node_type = str(data.get("nodeType", ""))
             label = str(data.get("label") or node_type)
             config = data.get("config") or {}
-            cred_id = str(config.get("credential_id") or "").strip()
+
+            if node_type in GEMINI_NODE_TYPES and isinstance(config, dict) and "model" in config:
+                try:
+                    config["model"] = normalize_gemini_model(config.get("model"), allow_empty=True)
+                except ValueError as exc:
+                    raise serializers.ValidationError(f'Node "{label}": {exc}') from exc
+
+            cred_id = str(config.get("credential_id") or "").strip() if isinstance(config, dict) else ""
             if not cred_id:
                 # Allow empty credential_id on draft save; validate/execute enforces fallback auth
                 continue

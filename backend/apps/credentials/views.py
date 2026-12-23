@@ -86,7 +86,7 @@ class CredentialViewSet(viewsets.ModelViewSet):
             if cred.credential_type == "gemini_api_key":
                 result = test_gemini_connection(
                     str(data.get("api_key", "")),
-                    model=getattr(settings, "GEMINI_DEFAULT_MODEL", "gemini-helium"),
+                    model=getattr(settings, "GEMINI_DEFAULT_MODEL", None),
                 )
                 cred.status = "valid" if result["ok"] else "invalid"
                 cred.last_tested_at = timezone.now()

@@ -12,7 +12,7 @@ TEMPLATES_DATA = [
         "required_credentials": ["gemini_api_key", "gmail_oauth2"],
         "nodes": [
             {"id": "n1", "type": "flowcraftNode", "position": {"x": 60, "y": 160}, "data": {"label": "Support Webhook", "nodeType": "webhook_trigger", "config": {"http_method": "POST", "mode": "test"}}},
-            {"id": "n2", "type": "flowcraftNode", "position": {"x": 340, "y": 160}, "data": {"label": "Draft Reply", "nodeType": "gemini_ai", "config": {"model": "gemini-helium", "prompt": "Reply to: {{nodes.n1.output.message}}"}}},
+            {"id": "n2", "type": "flowcraftNode", "position": {"x": 340, "y": 160}, "data": {"label": "Draft Reply", "nodeType": "gemini_ai", "config": {"prompt": "Reply to: {{nodes.n1.output.message}}"}}},
             {"id": "n3", "type": "flowcraftNode", "position": {"x": 620, "y": 160}, "data": {"label": "Save Ticket", "nodeType": "save_record", "config": {"collection": "support_tickets", "record": {"reply": "{{nodes.n2.output.text}}"}}}},
             {"id": "n4", "type": "flowcraftNode", "position": {"x": 900, "y": 160}, "data": {"label": "Send Gmail", "nodeType": "gmail_send", "config": {"to": "{{nodes.n1.output.email}}", "subject": "Re: Support Request", "body": "{{nodes.n2.output.text}}"}}},
         ],

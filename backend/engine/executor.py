@@ -183,13 +183,15 @@ def execute_workflow_graph(
                 )
                 last_error = None
                 break
-            except PermissionError as exc:
+            except (PermissionError, ValueError) as exc:
                 last_error = str(exc)
                 attempts += 1
                 break
             except Exception as exc:
                 last_error = str(exc)
                 attempts += 1
+                if getattr(exc, "retryable", True) is False:
+                    break
                 if attempts <= allowed_retries:
                     time.sleep(min(0.25 * attempts, 1.0))
 

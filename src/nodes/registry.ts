@@ -179,8 +179,9 @@ export const NODE_LIBRARY: NodeDefinition[] = [
         key: 'model',
         label: 'Model',
         type: 'string',
-        defaultValue: 'gemini-helium',
-        placeholder: 'gemini-helium',
+        defaultValue: '',
+        placeholder: 'Leave empty to use GEMINI_DEFAULT_MODEL',
+        description: 'Optional bare model ID (e.g. gemini-3.5-flash-lite). Leave empty to use backend GEMINI_DEFAULT_MODEL.',
       },
       {
         key: 'system_instruction',

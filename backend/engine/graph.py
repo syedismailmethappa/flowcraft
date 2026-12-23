@@ -207,6 +207,23 @@ def validate_graph(
     if len(order) != len(node_map):
         errors.append("Cycle detected. Only directed acyclic graphs (DAGs) are supported.")
 
+    # Validate explicit model values on Gemini nodes (empty falls back to GEMINI_DEFAULT_MODEL).
+    from apps.integrations.services import normalize_gemini_model
+
+    for node in nodes:
+        data = node.get("data") or {}
+        node_type = str(data.get("nodeType", ""))
+        if node_type not in GEMINI_NODE_TYPES:
+            continue
+        config = data.get("config")
+        if not isinstance(config, dict) or "model" not in config:
+            continue
+        label = str(data.get("label") or node_type)
+        try:
+            normalize_gemini_model(config.get("model"), allow_empty=True)
+        except ValueError as exc:
+            errors.append(f'Node "{label}": {exc}')
+
     if workspace_id is not None or user is not None:
         errors.extend(validate_node_credentials(nodes, workspace_id=workspace_id, user=user))
 

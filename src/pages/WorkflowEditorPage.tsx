@@ -148,6 +148,11 @@ function EditorInner() {
     enabled: isConnected,
   });
 
+  const geminiDefaultModel = useMemo(() => {
+    const geminiItem = (integrationsQuery.data ?? []).find((item) => item.key === 'gemini');
+    return geminiItem?.default_model?.trim() || '';
+  }, [integrationsQuery.data]);
+
   const envAvailability: EnvCredentialValidationContext = useMemo(() => {
     const items = integrationsQuery.data ?? [];
     const statusMap = new Map(items.map((item) => [item.key, item]));
@@ -1157,7 +1162,13 @@ function EditorInner() {
                                 param.type === 'number' ? Number(e.target.value) : e.target.value
                               )
                             }
-                            placeholder={param.placeholder}
+                            placeholder={
+                              param.key === 'model' &&
+                              selectedDef.requiresCredential?.includes('gemini_api_key') &&
+                              geminiDefaultModel
+                                ? `Default: ${geminiDefaultModel}`
+                                : param.placeholder
+                            }
                             className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-xs"
                           />
                         )}

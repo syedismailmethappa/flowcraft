@@ -111,8 +111,8 @@ class IntegrationTestConnectionView(APIView):
 
         if integration == "gemini":
             api_key = str(secret.get("api_key") if credential_id else settings.GEMINI_API_KEY).strip()
-            model = str(request.data.get("model") or settings.GEMINI_DEFAULT_MODEL or "gemini-helium").strip()
-            result = test_gemini_connection(api_key, model=model)
+            raw_model = request.data.get("model")
+            result = test_gemini_connection(api_key, model=raw_model)
             return Response(result, status=status.HTTP_200_OK if result["ok"] else status.HTTP_400_BAD_REQUEST)
 
         if credential_id:
