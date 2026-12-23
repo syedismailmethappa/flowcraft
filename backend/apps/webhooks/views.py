@@ -85,9 +85,11 @@ class PublicWebhookReceiverView(APIView):
         if len(raw_body) > getattr(settings, "MAX_PAYLOAD_BYTES", 1_048_576):
             return Response({"detail": "Payload exceeds maximum allowed size."}, status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
 
-        endpoint = WebhookEndpoint.objects.select_related("workflow").filter(
-            public_webhook_id=public_webhook_id, is_active=True
-        ).first()
+        endpoint = (
+            WebhookEndpoint.objects.select_related("workflow__workspace__owner")
+            .filter(public_webhook_id=public_webhook_id, is_active=True)
+            .first()
+        )
         if not endpoint:
             return Response({"detail": "Webhook endpoint not found or inactive."}, status=404)
 
@@ -126,6 +128,8 @@ class PublicWebhookReceiverView(APIView):
             trigger_type=f"webhook:{endpoint.mode}",
             trigger_input=payload if isinstance(payload, dict) else {"body": payload},
             idempotency_key=f"wh:{endpoint.id}:{idem_key}",
+            # Trusted server-side identity only (never derived from webhook request body/headers)
+            actor_user=endpoint.workflow.workspace.owner,
         )
 
         WebhookEvent.objects.create(

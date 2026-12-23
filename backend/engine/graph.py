@@ -32,27 +32,45 @@ def validate_node_credentials(
     workspace_id: str | None = None,
     user=None,
 ) -> list[str]:
-    """Validate explicit credential references and authorized env fallback consistently."""
-    from apps.credentials.models import Credential
-    from apps.integrations.services import (
-        is_gemini_env_configured,
-        is_gmail_env_configured,
-        user_can_use_env_credentials,
-        workspace_can_use_env_credentials,
-    )
+    """Validate explicit credential references and authorized env fallback consistently.
 
+    Non-credential nodes (triggers, conditions, transforms, merge, log, console email, etc.)
+    never require credential authorization or database lookups.
+    """
     errors: list[str] = []
-    if user is not None:
-        can_use_env = user_can_use_env_credentials(user)
-    elif workspace_id is not None:
-        can_use_env = workspace_can_use_env_credentials(workspace_id)
-    else:
-        can_use_env = False
+    can_use_env: bool | None = None
+    env_configured: dict[str, bool] | None = None
+    credential_model = None
 
-    env_configured = {
-        "gemini_api_key": is_gemini_env_configured(),
-        "gmail_oauth2": is_gmail_env_configured(),
-    }
+    def _get_credential_model():
+        nonlocal credential_model
+        if credential_model is None:
+            from apps.credentials.models import Credential
+            credential_model = Credential
+        return credential_model
+
+    def _ensure_env_context() -> tuple[bool, dict[str, bool]]:
+        nonlocal can_use_env, env_configured
+        if can_use_env is None or env_configured is None:
+            from apps.integrations.services import (
+                is_gemini_env_configured,
+                is_gmail_env_configured,
+                user_can_use_env_credentials,
+                workspace_can_use_env_credentials,
+            )
+
+            if user is not None:
+                can_use_env = user_can_use_env_credentials(user)
+            elif workspace_id is not None:
+                can_use_env = workspace_can_use_env_credentials(workspace_id)
+            else:
+                can_use_env = False
+
+            env_configured = {
+                "gemini_api_key": is_gemini_env_configured(),
+                "gmail_oauth2": is_gmail_env_configured(),
+            }
+        return can_use_env, env_configured
 
     for node in nodes:
         data = node.get("data") or {}
@@ -63,8 +81,9 @@ def validate_node_credentials(
 
         req = NODE_CREDENTIAL_REQUIREMENTS.get(node_type)
         if not req:
-            # For non-required credential nodes (e.g. HTTP nodes), still validate explicit credential_id
+            # For non-required credential nodes (e.g. HTTP nodes), only validate explicit credential_id
             if cred_id and workspace_id:
+                Credential = _get_credential_model()
                 try:
                     exists = Credential.objects.filter(id=cred_id, workspace_id=workspace_id).exists()
                 except Exception:
@@ -77,6 +96,7 @@ def validate_node_credentials(
         if cred_id:
             if not workspace_id:
                 continue
+            Credential = _get_credential_model()
             try:
                 cred = Credential.objects.filter(id=cred_id, workspace_id=workspace_id).first()
             except Exception:
@@ -91,9 +111,10 @@ def validate_node_credentials(
                 )
             continue
 
-        # No explicit credential selected -> check backend .env fallback authorization
-        if env_configured.get(expected_type, False):
-            if not can_use_env:
+        # No explicit credential selected -> check backend .env fallback authorization (fail-closed)
+        allowed, configured_map = _ensure_env_context()
+        if configured_map.get(expected_type, False):
+            if not allowed:
                 errors.append(
                     f'Node "{label}" requires a saved "{field_label}". '
                     "Shared backend environment credentials are restricted to authorized accounts."

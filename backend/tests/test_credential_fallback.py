@@ -327,3 +327,121 @@ def test_explicit_allowlist_overrides_local_dev_fallback(settings):
     )
     assert not res.valid
     assert any("restricted" in err.lower() for err in res.errors)
+
+
+def test_ensure_registry_loaded_registers_all_node_modules():
+    from engine.registry import ensure_registry_loaded, get_registered_node
+
+    # Importing engine.nodes.ai/communication at module top level partially populates _REGISTRY.
+    # ensure_registry_loaded() must still load all remaining node modules.
+    ensure_registry_loaded()
+    for node_type in (
+        "manual_trigger",
+        "webhook_trigger",
+        "schedule_trigger",
+        "gemini_ai",
+        "gmail_send",
+        "if_else",
+        "switch_node",
+        "merge_node",
+        "set_fields",
+        "json_transform",
+        "http_get",
+        "log_output",
+    ):
+        assert get_registered_node(node_type) is not None, f"Missing registered node '{node_type}'"
+
+
+@pytest.mark.django_db
+def test_non_credential_workflow_runs_for_unauthorized_user_and_missing_actor(settings):
+    from engine.executor import execute_workflow_graph
+
+    settings.GEMINI_API_KEY = "owner-gemini-key"
+    settings.GOOGLE_GMAIL_CLIENT_ID = "owner-client-id"
+    settings.GOOGLE_GMAIL_CLIENT_SECRET = "owner-client-secret"
+    settings.GOOGLE_GMAIL_REFRESH_TOKEN = "owner-refresh-token"
+    settings.ENV_CREDENTIAL_ALLOWED_EMAILS = ["owner@example.local"]
+    settings.DEBUG = False
+    settings.ALLOW_ENV_CREDENTIALS_IN_LOCAL_DEV = False
+
+    public_user, ws = _create_user_ws("regular@example.local")
+    nodes = [
+        {"id": "t1", "data": {"nodeType": "manual_trigger", "label": "Start", "config": {}}},
+        {"id": "s1", "data": {"nodeType": "set_fields", "label": "Transform", "config": {"fields": {"tag": "ok"}, "keep_input": True}}},
+        {"id": "c1", "data": {"nodeType": "if_else", "label": "Check", "config": {"left": "{{input.tag}}", "operator": "equals", "right": "ok"}}},
+        {"id": "m1", "data": {"nodeType": "merge_node", "label": "Merge", "config": {"strategy": "combine"}}},
+        {"id": "l1", "data": {"nodeType": "log_output", "label": "Log", "config": {"label": "done", "message": "{{input.branch}}"}}},
+    ]
+    edges = [
+        {"id": "e1", "source": "t1", "target": "s1"},
+        {"id": "e2", "source": "s1", "target": "c1"},
+        {"id": "e3", "source": "c1", "sourceHandle": "true", "target": "m1"},
+        {"id": "e4", "source": "m1", "target": "l1"},
+    ]
+
+    for actor in (public_user, None):
+        res = execute_workflow_graph(
+            workflow_id="wf-noncred",
+            workspace_id=str(ws.id),
+            execution_id="ex-noncred",
+            nodes=nodes,
+            edges=edges,
+            trigger_input={"msg": "hello"},
+            actor_user=actor,
+        )
+        assert res["status"] == "completed", res.get("error_summary")
+
+
+@pytest.mark.django_db
+def test_webhook_ignores_spoofed_identity_fields_for_env_credentials(settings):
+    import json
+    from apps.webhooks.models import WebhookEndpoint
+
+    settings.GOOGLE_GMAIL_CLIENT_ID = "owner-client-id"
+    settings.GOOGLE_GMAIL_CLIENT_SECRET = "owner-client-secret"
+    settings.GOOGLE_GMAIL_REFRESH_TOKEN = "owner-refresh-token"
+    settings.ENV_CREDENTIAL_ALLOWED_EMAILS = ["owner@example.local"]
+    settings.DEBUG = False
+    settings.ALLOW_ENV_CREDENTIALS_IN_LOCAL_DEV = False
+
+    public_user, ws = _create_user_ws("attacker@example.local")
+    wf = Workflow.objects.create(
+        workspace=ws,
+        name="Spoof Attempt",
+        status="active",
+        graph_nodes=[
+            {"id": "t1", "data": {"nodeType": "webhook_trigger", "label": "Hook", "config": {}}},
+            {
+                "id": "g1",
+                "data": {
+                    "nodeType": "gmail_send",
+                    "label": "Gmail Send Email",
+                    "config": {
+                        "credential_id": "",
+                        "to": "victim@example.local",
+                        "subject": "Spoof",
+                        "body": "Test",
+                    },
+                },
+            },
+        ],
+        graph_edges=[{"id": "e1", "source": "t1", "target": "g1"}],
+    )
+    wh = WebhookEndpoint.objects.create(workspace=ws, workflow=wf, mode="production")
+
+    client = APIClient()
+    spoofed_payload = json.dumps(
+        {
+            "email": "owner@example.local",
+            "actor_user": "owner@example.local",
+            "is_staff": True,
+            "is_superuser": True,
+        }
+    ).encode("utf-8")
+    resp = client.post(
+        f"/api/v1/webhooks/{wh.public_webhook_id}/",
+        data=spoofed_payload,
+        content_type="application/json",
+    )
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "failed"

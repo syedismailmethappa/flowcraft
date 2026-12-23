@@ -17,6 +17,7 @@ class RegisteredNode:
 
 
 _REGISTRY: dict[str, RegisteredNode] = {}
+_ALL_MODULES_LOADED = False
 
 
 def register_node(node_type: str, handler: NodeHandler, *, allow_retry: bool = True, has_side_effect: bool = False) -> None:
@@ -33,7 +34,10 @@ def get_registered_node(node_type: str) -> RegisteredNode | None:
 
 
 def ensure_registry_loaded() -> None:
-    if _REGISTRY:
+    global _ALL_MODULES_LOADED
+    if _ALL_MODULES_LOADED:
         return
-    # Importing modules triggers registration cleanly
+    # Always import every node module even if a caller previously imported one module directly
+    # (which partially populates _REGISTRY).
     from engine.nodes import ai, communication, data, http, logic, triggers, utility  # noqa: F401
+    _ALL_MODULES_LOADED = True
