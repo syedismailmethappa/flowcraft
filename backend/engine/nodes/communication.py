@@ -1,0 +1,90 @@
+"""Email notification (local console backend) and Gmail API OAuth2 sending nodes."""
+
+from __future__ import annotations
+
+import base64
+from email.message import EmailMessage
+from typing import Any
+
+from django.conf import settings
+from django.core.mail import send_mail
+
+from apps.credentials.services import resolve_credential_secret
+from engine.expressions import render_value
+from engine.registry import register_node
+
+
+def _console_email(config: dict[str, Any], context: dict[str, Any], meta: dict[str, Any]) -> dict[str, Any]:
+    recipient = str(render_value(config.get("to", ""), context) or "").strip()
+    subject = str(render_value(config.get("subject", "FlowCraft Notification"), context) or "")
+    body = str(render_value(config.get("body", ""), context) or "")
+    if not recipient or "@" not in recipient:
+        raise ValueError("A valid recipient email address is required.")
+    send_mail(
+        subject=subject,
+        message=body,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[recipient],
+        fail_silently=False,
+    )
+    return {"sent": True, "backend": settings.EMAIL_BACKEND, "to": recipient, "subject": subject}
+
+
+def _gmail_send(config: dict[str, Any], context: dict[str, Any], meta: dict[str, Any]) -> dict[str, Any]:
+    recipient = str(render_value(config.get("to", ""), context) or "").strip()
+    subject = str(render_value(config.get("subject", ""), context) or "")
+    body = str(render_value(config.get("body", ""), context) or "")
+    reply_to = str(render_value(config.get("reply_to", ""), context) or "").strip()
+    email_format = str(config.get("format", "plain"))
+
+    if not recipient or "@" not in recipient:
+        raise ValueError("A valid recipient email address is required.")
+
+    cred_id = config.get("credential_id")
+    if cred_id:
+        secret = resolve_credential_secret(str(cred_id), meta["workspace_id"], expected_type="gmail_oauth2")
+        client_id = str(secret.get("client_id", "")).strip()
+        client_secret = str(secret.get("client_secret", "")).strip()
+        refresh_token = str(secret.get("refresh_token", "")).strip()
+    else:
+        client_id = settings.GOOGLE_GMAIL_CLIENT_ID
+        client_secret = settings.GOOGLE_GMAIL_CLIENT_SECRET
+        refresh_token = settings.GOOGLE_GMAIL_REFRESH_TOKEN
+
+    if not (client_id and client_secret and refresh_token):
+        raise ValueError("Gmail OAuth2 credentials are incomplete. Configure a Gmail credential or backend/.env variables.")
+
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+
+    creds = Credentials(
+        token=None,
+        refresh_token=refresh_token,
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=client_id,
+        client_secret=client_secret,
+        scopes=["https://www.googleapis.com/auth/gmail.send"],
+    )
+    creds.refresh(Request())
+
+    service = build("gmail", "v1", credentials=creds, cache_discovery=False)
+    msg = EmailMessage()
+    msg["To"] = recipient
+    msg["Subject"] = subject
+    if reply_to:
+        msg["Reply-To"] = reply_to
+    if email_format == "html":
+        msg.set_content("View this message in an HTML-capable client.")
+        msg.add_alternative(body, subtype="html")
+    else:
+        msg.set_content(body)
+
+    encoded = base64.urlsafe_b64encode(msg.as_bytes()).decode("utf-8")
+    sent = service.users().messages().send(userId="me", body={"raw": encoded}).execute()
+    return {"sent": True, "message_id": sent.get("id"), "to": recipient, "subject": subject}
+
+
+# Side-effect nodes must NEVER be automatically retried
+register_node("console_email", _console_email, allow_retry=False, has_side_effect=True)
+register_node("gmail_send", _gmail_send, allow_retry=False, has_side_effect=True)

@@ -1,0 +1,95 @@
+import type { WorkflowGraphEdge, WorkflowGraphNode } from '../types';
+import { getNodeDefinition } from '../nodes/registry';
+
+export interface GraphValidationResult {
+  valid: boolean;
+  errors: string[];
+  warnings: string[];
+  executionOrder: string[];
+}
+
+export function validateWorkflowGraph(
+  nodes: WorkflowGraphNode[],
+  edges: WorkflowGraphEdge[]
+): GraphValidationResult {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  if (nodes.length === 0) {
+    return { valid: false, errors: ['Workflow must contain at least one node.'], warnings: [], executionOrder: [] };
+  }
+
+  const nodeIds = new Set(nodes.map((n) => n.id));
+  const triggers = nodes.filter((n) => getNodeDefinition(n.data.nodeType).isTrigger);
+
+  if (triggers.length === 0) {
+    errors.push('Add at least one Trigger node (Manual, Webhook, or Schedule).');
+  } else if (triggers.length > 1) {
+    warnings.push('Multiple triggers detected; execution uses the first connected trigger.');
+  }
+
+  // Kahn's topological sort for DAG cycle detection
+  const inDegree = new Map<string, number>();
+  const adjacency = new Map<string, string[]>();
+  for (const n of nodes) {
+    inDegree.set(n.id, 0);
+    adjacency.set(n.id, []);
+  }
+
+  for (const e of edges) {
+    if (!nodeIds.has(e.source) || !nodeIds.has(e.target)) {
+      errors.push(`Edge ${e.id} references a missing node.`);
+      continue;
+    }
+    if (e.source === e.target) {
+      errors.push(`Self-loop detected on node ${e.source}.`);
+      continue;
+    }
+    adjacency.get(e.source)!.push(e.target);
+    inDegree.set(e.target, (inDegree.get(e.target) ?? 0) + 1);
+  }
+
+  const queue: string[] = [];
+  inDegree.forEach((deg, id) => {
+    if (deg === 0) queue.push(id);
+  });
+
+  const executionOrder: string[] = [];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    executionOrder.push(current);
+    for (const next of adjacency.get(current) ?? []) {
+      const nextDeg = (inDegree.get(next) ?? 1) - 1;
+      inDegree.set(next, nextDeg);
+      if (nextDeg === 0) queue.push(next);
+    }
+  }
+
+  if (executionOrder.length !== nodes.length) {
+    errors.push('Cycle detected. FlowCraft AI requires a directed acyclic graph (DAG).');
+  }
+
+  for (const n of nodes) {
+    const def = getNodeDefinition(n.data.nodeType);
+    for (const param of def.parameters) {
+      if (param.required) {
+        const val = n.data.config?.[param.key];
+        if (val === undefined || val === null || String(val).trim() === '') {
+          errors.push(`Node "${n.data.label}" is missing required field "${param.label}".`);
+        }
+      }
+      if (param.type === 'json') {
+        const raw = n.data.config?.[param.key];
+        if (typeof raw === 'string' && raw.trim() !== '') {
+          try {
+            JSON.parse(raw);
+          } catch {
+            errors.push(`Node "${n.data.label}" has invalid JSON in "${param.label}".`);
+          }
+        }
+      }
+    }
+  }
+
+  return { valid: errors.length === 0, errors, warnings, executionOrder };
+}

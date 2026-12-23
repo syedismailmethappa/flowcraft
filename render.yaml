@@ -1,0 +1,78 @@
+# FlowCraft AI — Free-Tier Render Blueprint (3 resources: static frontend, ASGI Django API, PostgreSQL DB)
+# Note: Celery worker, Celery Beat, and Redis are intentionally omitted from the free blueprint.
+# Set EXECUTION_MODE=sync for free-tier deployment.
+
+services:
+  - type: web
+    name: flowcraft-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: ./build.sh
+    startCommand: python -m uvicorn config.asgi:application --host 0.0.0.0 --port "$PORT"
+    healthCheckPath: /api/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.9"
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.production
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: FIELD_ENCRYPTION_KEY
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: flowcraft-db
+          property: connectionString
+      - key: DB_SSL_REQUIRE
+        value: "True"
+      - key: SECURE_SSL_REDIRECT
+        value: "True"
+      - key: EXECUTION_MODE
+        value: sync
+      - key: TIME_ZONE
+        value: Asia/Kolkata
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_DEFAULT_MODEL
+        value: gemini-helium
+      - key: GOOGLE_GMAIL_CLIENT_ID
+        sync: false
+      - key: GOOGLE_GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_GMAIL_REFRESH_TOKEN
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        value: noreply@flowcraft.local
+
+  - type: web
+    name: flowcraft-web
+    runtime: static
+    rootDir: .
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_ORIGIN
+        sync: false
+
+databases:
+  - name: flowcraft-db
+    plan: free
+    databaseName: flowcraft
+    user: flowcraft

@@ -1,0 +1,94 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: flowcraft
+      POSTGRES_USER: flowcraft
+      POSTGRES_PASSWORD: flowcraft_local_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flowcraft -d flowcraft"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    command: >
+      sh -c "python manage.py collectstatic --noinput &&
+             python manage.py migrate --noinput &&
+             python manage.py seed_templates &&
+             python -m uvicorn config.asgi:application --host 0.0.0.0 --port 8000"
+    env_file:
+      - ./backend/.env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      DATABASE_URL: postgres://flowcraft:flowcraft_local_dev_password@postgres:5432/flowcraft
+      DB_SSL_REQUIRE: "False"
+      SECURE_SSL_REDIRECT: "False"
+      REDIS_URL: redis://redis:6379/0
+      EXECUTION_MODE: celery
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery_worker:
+    build: ./backend
+    command: celery -A config worker -l info
+    env_file:
+      - ./backend/.env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      DATABASE_URL: postgres://flowcraft:flowcraft_local_dev_password@postgres:5432/flowcraft
+      DB_SSL_REQUIRE: "False"
+      SECURE_SSL_REDIRECT: "False"
+      REDIS_URL: redis://redis:6379/0
+      EXECUTION_MODE: celery
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+
+  celery_beat:
+    build: ./backend
+    command: celery -A config beat -l info
+    env_file:
+      - ./backend/.env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      DATABASE_URL: postgres://flowcraft:flowcraft_local_dev_password@postgres:5432/flowcraft
+      DB_SSL_REQUIRE: "False"
+      SECURE_SSL_REDIRECT: "False"
+      REDIS_URL: redis://redis:6379/0
+      EXECUTION_MODE: celery
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+
+volumes:
+  pgdata:

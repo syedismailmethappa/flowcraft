@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+.venv/
+backend/.venv/
+
+# Build & static outputs
+build/
+dist/
+coverage/
+staticfiles/
+backend/staticfiles/
+
+# Python cache & tests
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+
+# Local databases
+*.sqlite3
+db.sqlite3
+backend/db.sqlite3
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# Environment & secrets (keep examples)
+.env
+.env.*
+!.env.example
+!backend/.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# OAuth & credential exports
+*client_secret*.json
+*credentials*.json
+*token*.json
