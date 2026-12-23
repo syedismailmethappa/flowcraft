@@ -1,4 +1,14 @@
-import type { NodeCategory, NodeDefinition } from '../types';
+import type { NodeCategory, NodeDefinition, NodeParamDefinition } from '../types';
+import { GEMINI_MODEL_OPTIONS } from '../utils/geminiModels';
+
+const GEMINI_MODEL_PARAM: NodeParamDefinition = {
+  key: 'model',
+  label: 'Model',
+  type: 'select',
+  defaultValue: '',
+  options: GEMINI_MODEL_OPTIONS,
+  description: 'Select a Gemini model ID. Default (empty) uses backend GEMINI_DEFAULT_MODEL.',
+};
 
 export const CATEGORY_META: Record<
   NodeCategory,
@@ -175,14 +185,7 @@ export const NODE_LIBRARY: NodeDefinition[] = [
         envFallbackIntegration: 'gemini',
         description: 'Optional when GEMINI_API_KEY is configured and authorized for your account.',
       },
-      {
-        key: 'model',
-        label: 'Model',
-        type: 'string',
-        defaultValue: '',
-        placeholder: 'Leave empty to use GEMINI_DEFAULT_MODEL',
-        description: 'Optional bare model ID (e.g. gemini-3.5-flash-lite). Leave empty to use backend GEMINI_DEFAULT_MODEL.',
-      },
+      GEMINI_MODEL_PARAM,
       {
         key: 'system_instruction',
         label: 'System Instruction',
@@ -226,6 +229,7 @@ export const NODE_LIBRARY: NodeDefinition[] = [
     helpText: 'Uses Google Gemini on the backend with a summarization system instruction.',
     parameters: [
       { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'], envFallbackIntegration: 'gemini' },
+      GEMINI_MODEL_PARAM,
       { key: 'text', label: 'Source Text', type: 'expression', required: true, defaultValue: '{{input.text}}' },
       {
         key: 'style',
@@ -253,6 +257,7 @@ export const NODE_LIBRARY: NodeDefinition[] = [
     helpText: 'Returns structured JSON with label and rationale.',
     parameters: [
       { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'], envFallbackIntegration: 'gemini' },
+      GEMINI_MODEL_PARAM,
       { key: 'text', label: 'Text to Classify', type: 'expression', required: true, defaultValue: '{{input.message}}' },
       { key: 'categories', label: 'Categories (comma separated)', type: 'string', required: true, defaultValue: 'billing, technical, sales, feedback' },
     ],
@@ -270,6 +275,7 @@ export const NODE_LIBRARY: NodeDefinition[] = [
     helpText: 'Supports dynamic expressions referencing upstream node outputs.',
     parameters: [
       { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'], envFallbackIntegration: 'gemini' },
+      GEMINI_MODEL_PARAM,
       { key: 'instructions', label: 'Writing Brief', type: 'expression', required: true, defaultValue: 'Write a concise status update for {{input.topic}}.' },
       {
         key: 'tone',
@@ -297,6 +303,7 @@ export const NODE_LIBRARY: NodeDefinition[] = [
     helpText: 'Requests structured JSON extraction from Gemini.',
     parameters: [
       { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'], envFallbackIntegration: 'gemini' },
+      GEMINI_MODEL_PARAM,
       { key: 'text', label: 'Input Text', type: 'expression', required: true, defaultValue: '{{input.body}}' },
       { key: 'fields', label: 'Target Fields', type: 'string', required: true, defaultValue: 'name, email, company, priority' },
     ],
@@ -314,6 +321,7 @@ export const NODE_LIBRARY: NodeDefinition[] = [
     helpText: 'Returns JSON with sentiment label and explanation.',
     parameters: [
       { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'], envFallbackIntegration: 'gemini' },
+      GEMINI_MODEL_PARAM,
       { key: 'text', label: 'Text', type: 'expression', required: true, defaultValue: '{{input.feedback}}' },
     ],
   },
@@ -330,6 +338,7 @@ export const NODE_LIBRARY: NodeDefinition[] = [
     helpText: 'Validates returned JSON against your JSON Schema before passing downstream.',
     parameters: [
       { key: 'credential_id', label: 'Gemini Credential', type: 'credential', credentialTypes: ['gemini_api_key'], envFallbackIntegration: 'gemini' },
+      GEMINI_MODEL_PARAM,
       { key: 'prompt', label: 'Prompt', type: 'expression', required: true, defaultValue: '{{input.prompt}}' },
       {
         key: 'schema',

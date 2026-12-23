@@ -48,6 +48,13 @@ import type {
   WorkflowRecord,
 } from '../types';
 import { suggestVariables, validateExpressionSyntax } from '../utils/expression';
+import {
+  isGeminiNodeType,
+  isPresetGeminiModel,
+  normalizeGeminiModelSelection,
+  normalizeWorkflowNodesGeminiModels,
+  validateGeminiModelConfig,
+} from '../utils/geminiModels';
 import { validateWorkflowGraph, type EnvCredentialValidationContext } from '../utils/graphValidation';
 import { FlowCraftNode, type FlowCraftCanvasNode } from '../workflow/FlowCraftNode';
 
@@ -195,8 +202,9 @@ function EditorInner() {
           setName(wf.name);
           setDescription(wf.description);
           setStatus(wf.status);
+          const { nodes: normalizedNodes, changedCount } = normalizeWorkflowNodesGeminiModels(wf.nodes);
           setNodes(
-            wf.nodes.map((n) => ({
+            normalizedNodes.map((n) => ({
               id: n.id,
               type: 'flowcraftNode',
               position: n.position,
@@ -215,7 +223,14 @@ function EditorInner() {
               animated: true,
             }))
           );
-          setDirty(false);
+          setDirty(changedCount > 0);
+          if (changedCount > 0) {
+            pushToast({
+              title: 'Normalized Gemini model ID',
+              description: `Converted ${changedCount} legacy model label(s) to valid model ID(s).`,
+              variant: 'info',
+            });
+          }
         })
         .catch((err) => {
           pushToast({ title: 'Could not load workflow', description: extractApiError(err), variant: 'error' });
@@ -229,8 +244,9 @@ function EditorInner() {
       setName(draft.name);
       setDescription(draft.description);
       setStatus(draft.status);
+      const { nodes: normalizedNodes, changedCount } = normalizeWorkflowNodesGeminiModels(draft.nodes);
       setNodes(
-        draft.nodes.map((n) => ({
+        normalizedNodes.map((n) => ({
           id: n.id,
           type: 'flowcraftNode',
           position: n.position,
@@ -249,7 +265,14 @@ function EditorInner() {
           animated: true,
         }))
       );
-      setDirty(false);
+      setDirty(changedCount > 0);
+      if (changedCount > 0) {
+        pushToast({
+          title: 'Normalized Gemini model ID',
+          description: `Converted ${changedCount} legacy model label(s) to valid model ID(s).`,
+          variant: 'info',
+        });
+      }
     }
   }, [id, isNew, isConnected]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -333,19 +356,21 @@ function EditorInner() {
   );
 
   const serializeGraph = useCallback((): { nodes: WorkflowGraphNode[]; edges: WorkflowGraphEdge[] } => {
+    const rawNodes: WorkflowGraphNode[] = nodes.map((n) => ({
+      id: n.id,
+      type: 'flowcraftNode',
+      position: n.position,
+      data: {
+        label: n.data.label,
+        nodeType: n.data.nodeType,
+        description: n.data.description,
+        config: n.data.config ?? {},
+        credentialId: n.data.credentialId ?? null,
+      },
+    }));
+    const { nodes: normalizedNodes } = normalizeWorkflowNodesGeminiModels(rawNodes);
     return {
-      nodes: nodes.map((n) => ({
-        id: n.id,
-        type: 'flowcraftNode',
-        position: n.position,
-        data: {
-          label: n.data.label,
-          nodeType: n.data.nodeType,
-          description: n.data.description,
-          config: n.data.config ?? {},
-          credentialId: n.data.credentialId ?? null,
-        },
-      })),
+      nodes: normalizedNodes,
       edges: edges.map((e) => ({
         id: e.id,
         source: e.source,
@@ -604,7 +629,8 @@ function EditorInner() {
       if (parsed.name) setName(parsed.name);
       if (parsed.description) setDescription(parsed.description);
       if (Array.isArray(parsed.nodes)) {
-        setNodes(parsed.nodes.map((n) => ({ ...n, type: 'flowcraftNode' })));
+        const { nodes: normalizedNodes } = normalizeWorkflowNodesGeminiModels(parsed.nodes);
+        setNodes(normalizedNodes.map((n) => ({ ...n, type: 'flowcraftNode' })));
       }
       if (Array.isArray(parsed.edges)) {
         setEdges(
@@ -636,8 +662,12 @@ function EditorInner() {
 
   const updateSelectedConfig = (key: string, value: unknown) => {
     if (!selectedNode) return;
+    const nextValue =
+      key === 'model' && isGeminiNodeType(selectedNode.data.nodeType)
+        ? normalizeGeminiModelSelection(value).value
+        : value;
     updateSelectedNodeData({
-      config: { ...(selectedNode.data.config ?? {}), [key]: value },
+      config: { ...(selectedNode.data.config ?? {}), [key]: nextValue },
     });
   };
 
@@ -1092,17 +1122,51 @@ function EditorInner() {
                           {isConditionallyRequired && <span className="text-[#EF4444] ml-0.5">*</span>}
                         </label>
 
-                        {param.type === 'select' ? (
-                          <select
-                            value={String(value)}
-                            onChange={(e) => updateSelectedConfig(param.key, e.target.value)}
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-xs"
-                          >
-                            {(param.options ?? []).map((opt) => (
-                              <option key={opt.value} value={opt.value}>{opt.label}</option>
-                            ))}
-                          </select>
-                        ) : param.type === 'boolean' ? (
+                        {param.type === 'select' ? (() => {
+                          const isGeminiModelField =
+                            param.key === 'model' && isGeminiNodeType(selectedNode.data.nodeType);
+                          const currentSelectValue = isGeminiModelField
+                            ? normalizeGeminiModelSelection(value).value
+                            : String(value);
+                          const modelValidationError = isGeminiModelField
+                            ? validateGeminiModelConfig(selectedNode.data.config?.[param.key])
+                            : null;
+                          const baseOptions = param.options ?? [];
+                          const hasCurrentOption =
+                            !isGeminiModelField ||
+                            currentSelectValue === '' ||
+                            isPresetGeminiModel(currentSelectValue) ||
+                            baseOptions.some((opt) => opt.value === currentSelectValue);
+                          return (
+                            <div className="space-y-1">
+                              <select
+                                value={currentSelectValue}
+                                onChange={(e) => updateSelectedConfig(param.key, e.target.value)}
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-xs"
+                              >
+                                {baseOptions.map((opt) => (
+                                  <option key={opt.value || '__default__'} value={opt.value}>
+                                    {isGeminiModelField && opt.value === '' && geminiDefaultModel
+                                      ? `Default (${geminiDefaultModel})`
+                                      : opt.label}
+                                  </option>
+                                ))}
+                                {!hasCurrentOption && (
+                                  <option value={currentSelectValue}>
+                                    {modelValidationError
+                                      ? `${currentSelectValue} (invalid)`
+                                      : `${currentSelectValue} (custom)`}
+                                  </option>
+                                )}
+                              </select>
+                              {modelValidationError && (
+                                <p className="text-[10px] text-[#DC2626] dark:text-[#F87171]">
+                                  {modelValidationError}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })() : param.type === 'boolean' ? (
                           <label className="inline-flex items-center gap-2 text-xs text-[var(--fc-text)] cursor-pointer">
                             <input
                               type="checkbox"

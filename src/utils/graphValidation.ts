@@ -1,5 +1,6 @@
 import type { WorkflowGraphEdge, WorkflowGraphNode } from '../types';
 import { getNodeDefinition } from '../nodes/registry';
+import { isGeminiNodeType, validateGeminiModelConfig } from './geminiModels';
 
 export interface EnvIntegrationAvailability {
   configured: boolean;
@@ -127,6 +128,12 @@ export function validateWorkflowGraph(
             errors.push(`Node "${n.data.label}" has invalid JSON in "${param.label}".`);
           }
         }
+      }
+    }
+    if (isGeminiNodeType(n.data.nodeType) && n.data.config && 'model' in n.data.config) {
+      const modelError = validateGeminiModelConfig(n.data.config.model);
+      if (modelError) {
+        errors.push(`Node "${n.data.label}": ${modelError}`);
       }
     }
   }

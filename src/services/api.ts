@@ -12,9 +12,11 @@ import type {
   UserProfile,
   WebhookEndpointRecord,
   WorkflowExecutionRecord,
+  WorkflowGraphNode,
   WorkflowRecord,
   WorkflowTemplateRecord,
 } from '../types';
+import { normalizeWorkflowNodesGeminiModels } from '../utils/geminiModels';
 
 export const EXECUTION_TIMEOUT_MS = 125000;
 const HEALTH_TIMEOUT_MS = 6000;
@@ -288,11 +290,17 @@ export const workflowApi = {
     return res.data as WorkflowRecord;
   },
   async create(payload: Partial<WorkflowRecord>) {
-    const res = await apiClient.post('/api/v1/workflows/', payload);
+    const normalizedPayload = payload.nodes
+      ? { ...payload, nodes: normalizeWorkflowNodesGeminiModels(payload.nodes).nodes }
+      : payload;
+    const res = await apiClient.post('/api/v1/workflows/', normalizedPayload);
     return res.data as WorkflowRecord;
   },
   async update(id: string, payload: Partial<WorkflowRecord>) {
-    const res = await apiClient.patch(`/api/v1/workflows/${id}/`, payload);
+    const normalizedPayload = payload.nodes
+      ? { ...payload, nodes: normalizeWorkflowNodesGeminiModels(payload.nodes).nodes }
+      : payload;
+    const res = await apiClient.patch(`/api/v1/workflows/${id}/`, normalizedPayload);
     return res.data as WorkflowRecord;
   },
   async remove(id: string) {
@@ -325,7 +333,13 @@ export const workflowApi = {
     return res.data as Record<string, unknown>;
   },
   async importJson(payload: Record<string, unknown>) {
-    const res = await apiClient.post('/api/v1/workflows/import/', payload);
+    const normalizedPayload = Array.isArray(payload.nodes)
+      ? {
+          ...payload,
+          nodes: normalizeWorkflowNodesGeminiModels(payload.nodes as WorkflowGraphNode[]).nodes,
+        }
+      : payload;
+    const res = await apiClient.post('/api/v1/workflows/import/', normalizedPayload);
     return res.data as WorkflowRecord;
   },
 };
