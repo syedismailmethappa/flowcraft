@@ -6,7 +6,7 @@ import { HeroWorkflowDemo } from '../components/HeroWorkflowDemo';
 
 export function LandingPage() {
   return (
-    <div className="relative min-h-screen overflow-hidden flex flex-col bg-[#07080D] text-slate-100">
+    <div className="relative min-h-[100dvh] w-full max-w-full overflow-x-clip overflow-y-auto flex flex-col bg-[#07080D] text-slate-100">
       {/* Subtle 3D perspective background environment */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
         <div

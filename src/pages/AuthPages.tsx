@@ -17,7 +17,7 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: str
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#07080D] text-slate-100 flex flex-col justify-center items-center px-4 py-12">
+    <div className="relative min-h-[100dvh] w-full max-w-full overflow-x-clip overflow-y-auto bg-[#07080D] text-slate-100 flex flex-col justify-center items-center px-4 py-10">
       {/* Subtle 3D ambient backdrop matching LandingPage */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
         <div

@@ -99,7 +99,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
   };
 
   return (
-    <div className="min-h-screen flex surface-base">
+    <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip flex surface-base">
       {/* Desktop Sidebar */}
       <aside
         className={`hidden lg:flex flex-col border-r surface-sidebar dark:bg-[#0D1017]/95 dark:border-white/[0.07] shrink-0 sticky top-0 h-screen transition-[width] duration-200 ${
@@ -310,7 +310,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
       <div className="flex-1 flex flex-col min-w-0">
         <BackendStatusBanner />
 
-        <header className="h-14 sm:h-16 px-3.5 sm:px-6 border-b border-[var(--fc-border)] dark:border-white/[0.07] surface-base/90 dark:bg-[#0B0D12]/85 backdrop-blur-xl sticky top-0 z-30 flex items-center justify-between gap-3">
+        <header className="h-14 sm:h-16 px-3 sm:px-6 border-b border-[var(--fc-border)] dark:border-white/[0.07] surface-base/90 dark:bg-[#0B0D12]/85 backdrop-blur-xl sticky top-0 z-30 flex items-center justify-between gap-2 sm:gap-3 w-full">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -448,7 +448,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
       {/* Fixed Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 surface-card border-t border-[var(--fc-border)] bg-[var(--fc-sidebar)]/95 backdrop-blur-md px-1.5 py-1 grid grid-cols-5 items-center pb-[max(0.35rem,env(safe-area-inset-bottom))]"
+        className="lg:hidden fixed bottom-0 left-0 right-0 w-full z-40 surface-card border-t border-[var(--fc-border)] bg-[var(--fc-sidebar)]/95 backdrop-blur-md px-1.5 pt-1 grid grid-cols-5 items-center pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       >
         {BOTTOM_NAV_TABS.map(({ to, label, icon: Icon, end }) => (
           <NavLink

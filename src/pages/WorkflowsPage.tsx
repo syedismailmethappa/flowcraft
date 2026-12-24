@@ -190,7 +190,7 @@ export function WorkflowsPage() {
             </button>
             <Link
               to="/app/workflows/new"
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-[#EA4B71] hover:bg-[#D63B61] active:bg-[#6D28D9] text-white text-xs font-medium whitespace-nowrap min-h-[42px] sm:min-h-0 shadow-sm"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-[#EA4B71] hover:bg-[#D63B61] active:bg-[#B82F51] text-white text-xs font-medium whitespace-nowrap min-h-[42px] sm:min-h-0 shadow-sm"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Create Workflow</span>
@@ -210,14 +210,14 @@ export function WorkflowsPage() {
               className="w-full pl-9 pr-3 py-2.5 sm:py-2 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] text-sm text-[var(--fc-text)] focus:outline-none focus:border-[#EA4B71] min-h-[42px] sm:min-h-0"
             />
           </div>
-          <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-            <div className="flex items-center p-1 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] shrink-0">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full sm:w-auto">
+            <div className="grid grid-cols-4 sm:flex sm:items-center p-1 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] w-full sm:w-auto">
               {(['all', 'active', 'inactive', 'archived'] as const).map((status) => (
                 <button
                   key={status}
                   type="button"
                   onClick={() => setStatusFilter(status)}
-                  className={`px-3 py-1.5 sm:py-1 rounded-lg text-xs font-medium capitalize transition-colors whitespace-nowrap shrink-0 min-h-[36px] sm:min-h-0 flex items-center justify-center ${
+                  className={`px-2 sm:px-3 py-1.5 sm:py-1 rounded-lg text-xs font-medium capitalize transition-colors whitespace-nowrap min-h-[38px] sm:min-h-0 flex items-center justify-center ${
                     statusFilter === status
                       ? 'bg-[#EA4B71]/16 text-[#D63B61] dark:text-[#FFB3C7]'
                       : 'text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]'
@@ -230,7 +230,7 @@ export function WorkflowsPage() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'updated' | 'created' | 'name')}
-              className="px-3 py-2 sm:py-1.5 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] text-xs text-[var(--fc-text)] shrink-0 min-h-[40px] sm:min-h-0 focus:outline-none focus:border-[#EA4B71]"
+              className="w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] text-sm sm:text-xs text-[var(--fc-text)] min-h-[42px] sm:min-h-0 focus:outline-none focus:border-[#EA4B71]"
             >
               <option value="updated">Last modified</option>
               <option value="created">Date created</option>

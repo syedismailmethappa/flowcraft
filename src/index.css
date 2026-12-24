@@ -52,13 +52,23 @@
     color: var(--fc-text);
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    overflow-x: clip;
+    max-width: 100%;
+    overscroll-behavior-x: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
   }
 
   body {
     background-color: var(--fc-bg);
     color: var(--fc-text);
     min-height: 100vh;
-    overflow-x: hidden;
+    min-height: 100dvh;
+    overflow-x: clip;
+    max-width: 100%;
+    overscroll-behavior-x: none;
+    touch-action: manipulation;
   }
 
   button,
@@ -67,7 +77,26 @@
   select,
   textarea {
     outline-color: var(--fc-violet);
+    touch-action: manipulation;
   }
+
+  /* Prevent iOS Safari from auto-zooming on input/select focus on mobile phones */
+  @media (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 .font-mono-tabular {

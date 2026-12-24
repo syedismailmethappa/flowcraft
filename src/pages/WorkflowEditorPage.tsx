@@ -965,7 +965,7 @@ function EditorInner() {
   }, [selectedNodeExecution, nodeTestOutput, selectedNode]);
 
   return (
-    <div className="h-screen flex flex-col bg-[#0B0D12] text-slate-100 overflow-hidden dark:bg-[#0B0D12]">
+    <div className="h-[100dvh] w-full max-w-full flex flex-col bg-[#0B0D12] text-slate-100 overflow-hidden dark:bg-[#0B0D12]">
       <BackendStatusBanner compact={false} />
 
       {/* Top Studio Header — Exact match to reference screenshot */}
@@ -988,7 +988,7 @@ function EditorInner() {
                 setDirty(true);
               }}
               aria-label="Workflow name"
-              className="bg-transparent text-xs sm:text-[13px] font-medium text-slate-100 px-1.5 py-1 rounded-md hover:bg-white/[0.05] focus:bg-[#090B10] focus:outline-none border border-transparent focus:border-[#EA4B71] w-[140px] sm:w-[215px] truncate"
+              className="bg-transparent text-xs sm:text-[13px] font-medium text-slate-100 px-1.5 py-1 rounded-md hover:bg-white/[0.05] focus:bg-[#090B10] focus:outline-none border border-transparent focus:border-[#EA4B71] w-[108px] sm:w-[215px] min-w-0 truncate"
             />
             <button
               type="button"
