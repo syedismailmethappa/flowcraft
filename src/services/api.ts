@@ -206,6 +206,12 @@ export async function checkBackendHealth(overrideOrigin?: string): Promise<Backe
         database: String(data.database ?? 'configured'),
         database_engine: typeof data.database_engine === 'string' ? data.database_engine : undefined,
         execution_mode: data.execution_mode === 'celery' ? 'celery' : 'sync',
+        scheduler_mode:
+          data.scheduler_mode === 'celery' || data.scheduler_mode === 'external' || data.scheduler_mode === 'disabled'
+            ? data.scheduler_mode
+            : undefined,
+        external_scheduler_configured:
+          typeof data.external_scheduler_configured === 'boolean' ? data.external_scheduler_configured : undefined,
         gemini_configured: typeof data.gemini_configured === 'boolean' ? data.gemini_configured : undefined,
         gmail_configured: typeof data.gmail_configured === 'boolean' ? data.gmail_configured : undefined,
         redis_configured: typeof data.redis_configured === 'boolean' ? data.redis_configured : undefined,

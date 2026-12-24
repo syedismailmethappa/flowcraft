@@ -30,6 +30,13 @@ def check_redis_connectivity(timeout_seconds: float = 1.5) -> tuple[bool, str]:
         return False, "unreachable"
 
 
+def _effective_scheduler_mode() -> str:
+    mode = str(getattr(settings, "SCHEDULER_MODE", "") or "").strip().lower()
+    if mode in {"celery", "external", "disabled"}:
+        return mode
+    return "celery" if getattr(settings, "EXECUTION_MODE", "sync") == "celery" else "disabled"
+
+
 class HealthCheckView(APIView):
     """Public readiness endpoint distinguishing configured services from verified connections."""
 
@@ -55,6 +62,8 @@ class HealthCheckView(APIView):
         redis_connected, redis_status = check_redis_connectivity(timeout_seconds=1.5)
 
         execution_mode = getattr(settings, "EXECUTION_MODE", "sync")
+        scheduler_mode = _effective_scheduler_mode()
+        external_scheduler_configured = len(str(getattr(settings, "EXTERNAL_SCHEDULER_SECRET", "") or "").strip()) >= 16
         healthy = db_ok and (execution_mode != "celery" or redis_connected)
 
         payload = {
@@ -64,6 +73,8 @@ class HealthCheckView(APIView):
             "database": "connected" if db_ok else "unavailable",
             "database_engine": db_engine,
             "execution_mode": execution_mode,
+            "scheduler_mode": scheduler_mode,
+            "external_scheduler_configured": external_scheduler_configured,
             "gemini_configured": gemini_configured,
             "gmail_configured": gmail_configured,
             "redis_configured": redis_configured,
@@ -89,32 +100,41 @@ class SystemDiagnosticsView(APIView):
         from apps.schedules.models import Schedule
 
         execution_mode = getattr(settings, "EXECUTION_MODE", "sync")
+        scheduler_mode = _effective_scheduler_mode()
+        external_scheduler_configured = len(str(getattr(settings, "EXTERNAL_SCHEDULER_SECRET", "") or "").strip()) >= 16
         redis_connected, redis_status = check_redis_connectivity(timeout_seconds=1.5)
 
         worker_available = False
         worker_count = 0
-        worker_status = "disabled (sync mode)"
-        if execution_mode == "celery":
-            if not redis_connected:
-                worker_status = "redis unreachable"
-            else:
-                try:
-                    from config.celery import app as celery_app
+        worker_status = (
+            "disabled (sync mode)" if execution_mode != "celery" else "redis unreachable"
+        )
+        if execution_mode == "celery" and redis_connected:
+            try:
+                from config.celery import app as celery_app
 
-                    pings = celery_app.control.inspect(timeout=1.5).ping() or {}
-                    worker_count = len(pings)
-                    worker_available = worker_count > 0
-                    worker_status = "online" if worker_available else "offline"
-                except Exception:
-                    worker_status = "unreachable"
+                pings = celery_app.control.inspect(timeout=1.5).ping() or {}
+                worker_count = len(pings)
+                worker_available = worker_count > 0
+                worker_status = "online" if worker_available else "offline"
+            except Exception:
+                worker_status = "unreachable"
 
         pending_count = WorkflowExecution.objects.filter(status="pending").count()
         running_count = WorkflowExecution.objects.filter(status="running").count()
         enabled_schedules = Schedule.objects.filter(is_enabled=True).count()
 
         scheduler_heartbeat_at = None
-        scheduler_status = "disabled (sync mode)"
-        if execution_mode == "celery":
+        if scheduler_mode == "external":
+            scheduler_status = (
+                "external (configured)" if external_scheduler_configured else "external (secret missing)"
+            )
+            scheduler_supported = external_scheduler_configured
+        elif scheduler_mode == "disabled":
+            scheduler_status = "disabled"
+            scheduler_supported = False
+        else:
+            scheduler_supported = execution_mode == "celery" and redis_connected
             if not redis_connected:
                 scheduler_status = "redis unreachable"
             else:
@@ -139,12 +159,14 @@ class SystemDiagnosticsView(APIView):
         return Response(
             {
                 "execution_mode": execution_mode,
+                "scheduler_mode": scheduler_mode,
+                "external_scheduler_configured": external_scheduler_configured,
                 "redis_connected": redis_connected,
                 "redis": redis_status,
                 "celery_worker_available": worker_available,
                 "celery_worker_count": worker_count,
                 "celery_worker_status": worker_status,
-                "scheduler_supported": execution_mode == "celery" and redis_connected,
+                "scheduler_supported": scheduler_supported,
                 "scheduler_status": scheduler_status,
                 "scheduler_heartbeat_at": scheduler_heartbeat_at,
                 "enabled_schedules": enabled_schedules,

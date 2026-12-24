@@ -185,6 +185,7 @@ REST_FRAMEWORK = {
         "user": "240/minute",
         "auth": "15/minute",
         "webhook": "120/minute",
+        "scheduler": "30/minute",
     },
     "EXCEPTION_HANDLER": "apps.common.exceptions.api_exception_handler",
 }
@@ -249,6 +250,22 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 300.0,
     },
 }
+
+# Explicit scheduling mode distinguishes native Celery Beat, external HTTP cron (e.g. cron-job.org),
+# and disabled scheduling. Defaults to "celery" when EXECUTION_MODE=celery, else "disabled".
+_raw_scheduler_mode = os.getenv("SCHEDULER_MODE", "").strip().lower()
+if not _raw_scheduler_mode:
+    SCHEDULER_MODE = "celery" if EXECUTION_MODE == "celery" else "disabled"
+elif _raw_scheduler_mode in {"celery", "external", "disabled"}:
+    SCHEDULER_MODE = _raw_scheduler_mode
+else:
+    raise ImproperlyConfigured(
+        f"Invalid SCHEDULER_MODE={_raw_scheduler_mode!r}. Expected 'celery', 'external', or 'disabled'."
+    )
+EXTERNAL_SCHEDULER_SECRET = os.getenv("EXTERNAL_SCHEDULER_SECRET", "").strip()
+EXTERNAL_SCHEDULER_MAX_PER_REQUEST = max(
+    1, min(int(os.getenv("EXTERNAL_SCHEDULER_MAX_PER_REQUEST", "5")), 25)
+)
 
 if validate_redis_url(REDIS_URL):
     CHANNEL_LAYERS = {

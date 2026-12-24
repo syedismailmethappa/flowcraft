@@ -266,6 +266,8 @@ export interface BackendHealth {
   database?: string;
   database_engine?: string;
   execution_mode?: 'sync' | 'celery';
+  scheduler_mode?: 'celery' | 'external' | 'disabled';
+  external_scheduler_configured?: boolean;
   gemini_configured?: boolean;
   gmail_configured?: boolean;
   redis_configured?: boolean;
@@ -278,6 +280,8 @@ export interface BackendHealth {
 
 export interface SystemDiagnosticsRecord {
   execution_mode: 'sync' | 'celery';
+  scheduler_mode?: 'celery' | 'external' | 'disabled';
+  external_scheduler_configured?: boolean;
   redis_connected: boolean;
   redis: string;
   celery_worker_available: boolean;

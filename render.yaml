@@ -1,0 +1,78 @@
+# FlowCraft AI — Zero-Cost Hybrid Cloud Blueprint (Render Free Backend ONLY)
+# Frontend: Cloudflare Pages (dist)
+# Database: Neon Free PostgreSQL (external SSL DATABASE_URL / DATABASE_URL_UNPOOLED)
+# Scheduler: cron-job.org -> POST /api/v1/schedules/external-dispatch/
+# NOTE: No Render PostgreSQL, Render Redis, background worker, or paid cron job services.
+
+services:
+  - type: web
+    name: flowcraft-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    healthCheckPath: /api/health/
+    # Render Free does not include paid preDeployCommand; run migrations against the direct
+    # unpooled Neon URL (if provided) before exec-ing Uvicorn so any migration/static error
+    # fails the deploy instead of serving a broken application.
+    dockerCommand: sh -c 'set -e; if [ -n "$DATABASE_URL_UNPOOLED" ]; then DATABASE_URL="$DATABASE_URL_UNPOOLED" python manage.py migrate --noinput; else python manage.py migrate --noinput; fi; python manage.py collectstatic --noinput; python manage.py seed_templates; exec python -m uvicorn config.asgi:application --host 0.0.0.0 --port "${PORT:-8000}" --workers "${UVICORN_WORKERS:-1}" --proxy-headers --forwarded-allow-ips="*" --timeout-keep-alive 30 --timeout-graceful-shutdown 20'
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.production
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: FLOWCRAFT_SKIP_DOTENV
+        value: "1"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: FIELD_ENCRYPTION_KEY
+        sync: false
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: DB_SSL_REQUIRE
+        value: "True"
+      - key: DB_CONN_MAX_AGE
+        value: "0"
+      - key: SECURE_SSL_REDIRECT
+        value: "True"
+      - key: COOKIE_SECURE
+        value: "True"
+      - key: EXECUTION_MODE
+        value: sync
+      - key: SCHEDULER_MODE
+        value: external
+      - key: EXTERNAL_SCHEDULER_SECRET
+        sync: false
+      - key: EXTERNAL_SCHEDULER_MAX_PER_REQUEST
+        value: "5"
+      - key: UVICORN_WORKERS
+        value: "1"
+      - key: TIME_ZONE
+        value: Asia/Kolkata
+      - key: ALLOW_ENV_CREDENTIALS_IN_LOCAL_DEV
+        value: "False"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_DEFAULT_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GOOGLE_GMAIL_CLIENT_ID
+        sync: false
+      - key: GOOGLE_GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_GMAIL_REFRESH_TOKEN
+        sync: false
+      - key: GOOGLE_GMAIL_SENDER
+        sync: false

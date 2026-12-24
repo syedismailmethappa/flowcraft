@@ -1,25 +1,47 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, Check, Copy, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Modal } from '../components/Modal';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { extractApiError, scheduleApi, workflowApi } from '../services/api';
-import { useAppStore } from '../stores/appStore';
+import { normalizeApiOrigin, useAppStore } from '../stores/appStore';
 
 export function SchedulesPage() {
   const health = useAppStore((s) => s.backendHealth);
+  const apiOrigin = useAppStore((s) => s.apiOrigin);
+  const defaultApiOrigin = useAppStore((s) => s.defaultApiOrigin);
   const accessToken = useAppStore((s) => s.accessToken);
   const pushToast = useAppStore((s) => s.pushToast);
-  const isConnected = (health.status === 'ok' || health.status === 'degraded') && Boolean(accessToken);
-  const isSyncMode = (health.status === 'ok' || health.status === 'degraded') && health.execution_mode !== 'celery';
+  const isBackendReachable = health.status === 'ok' || health.status === 'degraded';
+  const isConnected = isBackendReachable && Boolean(accessToken);
+  const schedulerMode = isBackendReachable
+    ? (health.scheduler_mode ?? (health.execution_mode === 'celery' ? 'celery' : 'disabled'))
+    : 'disabled';
+  const isExternalMode = isBackendReachable && schedulerMode === 'external';
+  const isExternalConfigured = isExternalMode && Boolean(health.external_scheduler_configured);
+  const isCeleryMode = isBackendReachable && schedulerMode === 'celery';
+  const canAutoEnable = isCeleryMode || isExternalConfigured;
+  const activeOrigin = normalizeApiOrigin(apiOrigin) ?? defaultApiOrigin;
+  const externalDispatchUrl = `${activeOrigin}/api/v1/schedules/external-dispatch/`;
   const qc = useQueryClient();
 
   const [open, setOpen] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
   const [workflowId, setWorkflowId] = useState('');
-  const [cron, setCron] = useState('*/1 * * * *');
+  const [cron, setCron] = useState('*/5 * * * *');
   const [timezone, setTimezone] = useState('Asia/Kolkata');
   const [missedRunPolicy, setMissedRunPolicy] = useState<'skip' | 'run_once'>('skip');
   const [description, setDescription] = useState('');
+
+  const handleCopyDispatchUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(externalDispatchUrl);
+      setCopiedUrl(true);
+      setTimeout(() => setCopiedUrl(false), 1800);
+    } catch {
+      pushToast({ title: 'Copy failed', description: 'Select and copy the endpoint URL manually.', variant: 'error' });
+    }
+  };
 
   const listQuery = useQuery({
     queryKey: ['schedules'],
@@ -40,7 +62,7 @@ export function SchedulesPage() {
         cron_expression: cron,
         timezone,
         description,
-        is_enabled: !isSyncMode,
+        is_enabled: canAutoEnable,
         missed_run_policy: missedRunPolicy,
       }),
     onSuccess: () => {
@@ -48,7 +70,13 @@ export function SchedulesPage() {
       setOpen(false);
       pushToast({
         title: 'Schedule created',
-        description: isSyncMode ? 'Saved as disabled because the backend is running in sync mode.' : undefined,
+        description: canAutoEnable
+          ? isExternalConfigured
+            ? 'Enabled for external cron triggers (POST /api/v1/schedules/external-dispatch/).'
+            : undefined
+          : isExternalMode
+            ? 'Saved as disabled because EXTERNAL_SCHEDULER_SECRET is not configured on the backend.'
+            : 'Saved as disabled because backend scheduling is currently turned off.',
         variant: 'success',
       });
     },
@@ -66,15 +94,19 @@ export function SchedulesPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['schedules'] }),
   });
 
+  const subtitleText = isExternalMode
+    ? 'Default timezone is Asia/Kolkata. Schedules are triggered via the protected external HTTP endpoint (no Redis or Celery Beat required).'
+    : isCeleryMode
+      ? 'Default timezone is Asia/Kolkata. Scheduled runs are dispatched by Redis, Celery worker, and Celery Beat.'
+      : 'Default timezone is Asia/Kolkata. Enable SCHEDULER_MODE=external (cron-job.org) or SCHEDULER_MODE=celery to run schedules automatically.';
+
   return (
     <DashboardLayout title="Schedules">
       <div className="max-w-[1200px] mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-xl font-semibold text-[var(--fc-text)]">Scheduled Workflows</h2>
-            <p className="text-sm text-[var(--fc-text-muted)] mt-1">
-              Default timezone is Asia/Kolkata. Scheduled runs require Redis, Celery worker, and Celery Beat running locally.
-            </p>
+            <p className="text-sm text-[var(--fc-text-muted)] mt-1">{subtitleText}</p>
           </div>
           <button
             type="button"
@@ -86,11 +118,46 @@ export function SchedulesPage() {
           </button>
         </div>
 
-        <div className="surface-card rounded-2xl p-4 space-y-1.5 text-xs text-[var(--fc-text-muted)]">
-          <div className="font-mono-tabular">celery -A config worker -l info · celery -A config beat -l info</div>
-          {isSyncMode && (
+        <div className="surface-card rounded-2xl p-4 space-y-2 text-xs text-[var(--fc-text-muted)]">
+          {isExternalMode ? (
+            <>
+              <div className="font-medium text-[var(--fc-text)]">
+                External HTTP Scheduler Mode (<span className="font-mono-tabular">SCHEDULER_MODE=external</span>)
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="px-2.5 py-1.5 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border)] font-mono-tabular text-[var(--fc-text)] break-all">
+                  POST {externalDispatchUrl}
+                </code>
+                <button
+                  type="button"
+                  onClick={handleCopyDispatchUrl}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--fc-border-strong)] text-[var(--fc-text)] hover:bg-[var(--fc-sidebar)]"
+                >
+                  {copiedUrl ? <Check className="w-3.5 h-3.5 text-[#10B981]" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedUrl ? 'Copied' : 'Copy URL'}
+                </button>
+              </div>
+              <p>
+                Configure your external cron job (e.g. cron-job.org) to send a <span className="font-mono-tabular">POST</span> request with header{' '}
+                <span className="font-mono-tabular">X-FlowCraft-Scheduler-Secret: &lt;EXTERNAL_SCHEDULER_SECRET&gt;</span> and JSON body{' '}
+                <span className="font-mono-tabular">{'{}'}</span>. Never place the secret in URL query parameters.
+              </p>
+              {isExternalConfigured ? (
+                <p className="text-[var(--fc-text-subtle)]">
+                  No Celery Worker or Celery Beat is running in this mode. On free-tier sleeping backends, cron triggers may experience cold-start delays before running due schedules.
+                </p>
+              ) : (
+                <p className="text-[#D97706] dark:text-[#FBBF24]">
+                  <span className="font-mono-tabular">EXTERNAL_SCHEDULER_SECRET</span> (16+ characters) is missing on the backend. New schedules will be saved disabled until the secret is configured.
+                </p>
+              )}
+            </>
+          ) : isCeleryMode ? (
+            <div className="font-mono-tabular">celery -A config worker -l info · celery -A config beat -l info</div>
+          ) : (
             <p className="text-[#D97706] dark:text-[#FBBF24]">
-              Backend is currently running in <span className="font-mono-tabular">EXECUTION_MODE=sync</span>. New schedules are saved disabled and will not run automatically until Redis, Celery worker, and Celery Beat are enabled.
+              Backend is running with <span className="font-mono-tabular">EXECUTION_MODE={health.execution_mode ?? 'sync'}</span> and{' '}
+              <span className="font-mono-tabular">SCHEDULER_MODE=disabled</span>. New schedules are saved disabled and will not run automatically until external scheduling or Celery Beat is configured.
             </p>
           )}
         </div>

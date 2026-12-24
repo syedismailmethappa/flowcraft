@@ -42,6 +42,7 @@ Thumbs.db
 !.env.example
 !.env.production.example
 !.env.railway.example
+!.env.hybrid.example
 !backend/.env.example
 backend/.env
 backend/.env.*
