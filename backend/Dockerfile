@@ -41,7 +41,9 @@ RUN apt-get update \
 COPY --from=builder /opt/venv /opt/venv
 COPY --chown=flowcraft:flowcraft . /app
 
-RUN mkdir -p /app/staticfiles /app/media /app/celerybeat \
+RUN sed -i 's/\r$//' /app/start-render.sh \
+    && chmod 755 /app/start-render.sh \
+    && mkdir -p /app/staticfiles /app/media /app/celerybeat \
     && chown -R flowcraft:flowcraft /app/staticfiles /app/media /app/celerybeat
 
 USER flowcraft
