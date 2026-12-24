@@ -245,9 +245,13 @@ function EditorInner() {
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(STARTER_EDGES);
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>('ai_4');
-  const [nodeMenuOpen, setNodeMenuOpen] = useState<boolean>(true);
+  const [nodeMenuOpen, setNodeMenuOpen] = useState<boolean>(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 768
+  );
   const [activeCategory, setActiveCategory] = useState<NodeCategory | 'data_http' | null>(null);
-  const [rightOpen, setRightOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState<boolean>(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 768
+  );
   const [statusExpanded, setStatusExpanded] = useState(true);
   const [bottomOpen, setBottomOpen] = useState(false);
   const [snapToGrid, setSnapToGrid] = useState(true);
@@ -988,7 +992,7 @@ function EditorInner() {
                 setDirty(true);
               }}
               aria-label="Workflow name"
-              className="bg-transparent text-xs sm:text-[13px] font-medium text-slate-100 px-1.5 py-1 rounded-md hover:bg-white/[0.05] focus:bg-[#090B10] focus:outline-none border border-transparent focus:border-[#EA4B71] w-[108px] sm:w-[215px] min-w-0 truncate"
+              className="bg-transparent text-xs sm:text-[13px] font-medium text-slate-100 px-1.5 py-1 rounded-md hover:bg-white/[0.05] focus:bg-[#090B10] focus:outline-none border border-transparent focus:border-[#EA4B71] flex-1 min-w-[76px] max-w-[140px] sm:max-w-[215px] sm:w-[215px] truncate"
             />
             <button
               type="button"
@@ -1064,7 +1068,7 @@ function EditorInner() {
           <button
             type="button"
             onClick={() => setCommandOpen(true)}
-            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+            className="hidden sm:flex p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
             title="Search & commands (⌘K)"
             aria-label="Search commands"
           >
@@ -1447,6 +1451,8 @@ function EditorInner() {
               }}
               snapToGrid={snapToGrid}
               snapGrid={[16, 16]}
+              zoomOnPinch={false}
+              zoomOnDoubleClick={false}
               fitView
               fitViewOptions={{ padding: 0.22 }}
               deleteKeyCode={['Backspace', 'Delete']}
