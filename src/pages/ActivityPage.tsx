@@ -37,7 +37,7 @@ export function ActivityPage() {
         ) : (
           <div className="surface-card rounded-2xl divide-y divide-[var(--fc-border)]">
             {(query.data ?? []).map((log) => (
-              <div key={log.id} className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div key={log.id} className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs">
                 <div>
                   <span className="font-medium text-[var(--fc-text)]">{log.action}</span>
                   <span className="mx-2 text-[var(--fc-text-subtle)]">·</span>

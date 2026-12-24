@@ -77,7 +77,7 @@ Invoke-RestMethod -Method Post -Uri $url -ContentType "application/json" -Header
   return (
     <DashboardLayout title="Webhooks">
       <div className="max-w-[1200px] mx-auto space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-xl font-semibold text-[var(--fc-text)]">Inbound Webhooks</h2>
             <p className="text-sm text-[var(--fc-text-muted)] mt-1">
@@ -88,20 +88,21 @@ Invoke-RestMethod -Method Post -Uri $url -ContentType "application/json" -Header
             type="button"
             disabled={!isConnected}
             onClick={() => setOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#8B5CF6] text-white text-xs font-medium disabled:opacity-45"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] active:bg-[#6D28D9] text-white text-xs font-semibold min-h-[42px] sm:min-h-0 disabled:opacity-45 shadow-sm"
           >
-            <Plus className="w-3.5 h-3.5" /> New Webhook
+            <Plus className="w-3.5 h-3.5" />
+            <span>New Webhook</span>
           </button>
         </div>
 
         {/* Local PowerShell snippet */}
-        <div className="surface-card rounded-2xl p-5 space-y-3">
+        <div className="surface-card rounded-2xl p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-[var(--fc-text)]">Local Windows PowerShell Test Request</p>
             <button
               type="button"
               onClick={() => copyText(psSnippet, 'PowerShell command')}
-              className="inline-flex items-center gap-1 text-xs text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]"
+              className="inline-flex items-center gap-1 text-xs text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] px-2 py-1 rounded-md"
             >
               <Copy className="w-3 h-3" /> Copy
             </button>
@@ -126,7 +127,7 @@ Invoke-RestMethod -Method Post -Uri $url -ContentType "application/json" -Header
         ) : (
           <div className="space-y-3">
             {(hooksQuery.data ?? []).map((wh) => (
-              <div key={wh.id} className="surface-card rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+              <div key={wh.id} className="surface-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-[var(--fc-text)]">
                     {wh.workflow_name} · <span className="capitalize font-normal text-[var(--fc-text-muted)]">{wh.mode}</span>
@@ -138,25 +139,25 @@ Invoke-RestMethod -Method Post -Uri $url -ContentType "application/json" -Header
                     {wh.total_events} events · {wh.has_secret ? 'HMAC secret enabled' : 'No secret'}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 pt-2 sm:pt-0 border-t sm:border-0 border-[var(--fc-border)] w-full sm:w-auto justify-end shrink-0">
                   <button
                     type="button"
                     onClick={() => copyText(wh.endpoint_url, 'webhook URL')}
-                    className="px-3 py-1.5 rounded-lg border border-[var(--fc-border-strong)] text-xs"
+                    className="min-h-[38px] px-3 py-2 rounded-lg border border-[var(--fc-border-strong)] bg-[var(--fc-card)] hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)] text-xs font-medium text-[var(--fc-text)]"
                   >
                     Copy URL
                   </button>
                   <button
                     type="button"
                     onClick={() => rotateMut.mutate(wh.id)}
-                    className="px-3 py-1.5 rounded-lg border border-[var(--fc-border-strong)] text-xs"
+                    className="min-h-[38px] px-3 py-2 rounded-lg border border-[var(--fc-border-strong)] bg-[var(--fc-card)] hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)] text-xs font-medium text-[var(--fc-text)]"
                   >
                     Rotate Secret
                   </button>
                   <button
                     type="button"
                     onClick={() => deleteMut.mutate(wh.id)}
-                    className="p-2 rounded-lg text-[#DC2626] dark:text-[#EF4444] hover:bg-[var(--fc-elevated)]"
+                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg border border-[var(--fc-border-strong)] text-[#DC2626] dark:text-[#EF4444] hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)]"
                     aria-label="Delete webhook"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

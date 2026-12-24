@@ -71,27 +71,27 @@ export function OverviewPage() {
 
   return (
     <DashboardLayout title="Overview">
-      <div className="max-w-[1360px] mx-auto space-y-6">
+      <div className="max-w-[1360px] mx-auto space-y-4 sm:space-y-6">
         {/* Welcome & Quick Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div>
-            <h2 className="text-xl font-semibold text-[var(--fc-text)]">Workspace Overview</h2>
-            <p className="text-sm text-[var(--fc-text-muted)] mt-1">
+            <h2 className="text-lg sm:text-xl font-semibold text-[var(--fc-text)]">Workspace Overview</h2>
+            <p className="text-xs sm:text-sm text-[var(--fc-text-muted)] mt-0.5 sm:mt-1">
               {isConnected
                 ? 'Live statistics from your Django database.'
                 : `Preview mode active · ${localDrafts.length} local draft${localDrafts.length === 1 ? '' : 's'} saved in browser storage.`}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
             <Link
               to="/app/templates"
-              className="px-3.5 py-2 rounded-lg border border-[var(--fc-border-strong)] bg-[var(--fc-card)] hover:bg-[var(--fc-elevated)] text-xs font-medium text-[var(--fc-text)] transition-colors whitespace-nowrap shrink-0"
+              className="px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 rounded-lg border border-[var(--fc-border-strong)] bg-[var(--fc-card)] hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)] text-xs font-medium text-[var(--fc-text)] transition-colors text-center whitespace-nowrap flex items-center justify-center shrink-0"
             >
               Browse Templates
             </Link>
             <Link
               to="/app/workflows/new"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] active:bg-[#6D28D9] text-white text-xs font-medium transition-colors text-center whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>New Workflow</span>
@@ -100,26 +100,26 @@ export function OverviewPage() {
         </div>
 
         {/* KPI Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {kpis.map((item) => (
-            <div key={item.label} className="surface-card rounded-xl p-4 sm:p-5">
-              <p className="text-xs text-[var(--fc-text-muted)]">{item.label}</p>
-              <p className="mt-2 text-2xl font-semibold font-mono-tabular text-[var(--fc-text)]">
+            <div key={item.label} className="surface-card rounded-xl sm:rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between">
+              <p className="text-[11px] sm:text-xs text-[var(--fc-text-muted)] font-medium truncate">{item.label}</p>
+              <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-semibold font-mono-tabular text-[var(--fc-text)] tracking-tight">
                 {statsQuery.isLoading ? (
-                  <span className="inline-block w-16 h-7 rounded fc-skeleton" />
+                  <span className="inline-block w-16 h-6 rounded fc-skeleton" />
                 ) : (
                   item.value
                 )}
               </p>
-              <p className="mt-1 text-[11px] text-[var(--fc-text-subtle)]">{item.sub}</p>
+              <p className="mt-0.5 sm:mt-1 text-[10px] sm:text-[11px] text-[var(--fc-text-subtle)] truncate">{item.sub}</p>
             </div>
           ))}
         </div>
 
         {/* Charts Row */}
-        <div className="grid lg:grid-cols-3 gap-5">
-          <div className="lg:col-span-2 surface-card rounded-2xl p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-4 mb-5">
+        <div className="grid lg:grid-cols-3 gap-3.5 sm:gap-5">
+          <div className="lg:col-span-2 surface-card rounded-xl sm:rounded-2xl p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-4 mb-3 sm:mb-5">
               <div>
                 <h3 className="text-sm font-semibold text-[var(--fc-text)]">Execution Activity</h3>
                 <p className="text-xs text-[var(--fc-text-muted)] mt-0.5">
@@ -129,12 +129,12 @@ export function OverviewPage() {
             </div>
 
             {stats && stats.daily_activity.length > 0 ? (
-              <div className="h-[240px] w-full">
+              <div className="h-[200px] sm:h-[240px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={stats.daily_activity}>
+                  <AreaChart data={stats.daily_activity} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" />
-                    <XAxis dataKey="date" tick={{ fill: '#94A3B8', fontSize: 11 }} />
-                    <YAxis tick={{ fill: '#94A3B8', fontSize: 11 }} allowDecimals={false} />
+                    <XAxis dataKey="date" tick={{ fill: '#94A3B8', fontSize: 10 }} />
+                    <YAxis tick={{ fill: '#94A3B8', fontSize: 10 }} allowDecimals={false} />
                     <Tooltip
                       contentStyle={{
                         backgroundColor: 'var(--fc-card)',
@@ -149,7 +149,7 @@ export function OverviewPage() {
                 </ResponsiveContainer>
               </div>
             ) : (
-              <div className="h-[240px] flex flex-col items-center justify-center text-center px-4 border border-dashed border-[var(--fc-border-strong)] rounded-xl">
+              <div className="h-[180px] sm:h-[240px] flex flex-col items-center justify-center text-center px-4 border border-dashed border-[var(--fc-border-strong)] rounded-xl">
                 <ServerOff className="w-6 h-6 text-[var(--fc-text-subtle)] mb-2" />
                 <p className="text-sm font-medium text-[var(--fc-text)]">
                   {isConnected ? 'No executions recorded yet' : 'No backend execution history'}
@@ -163,26 +163,41 @@ export function OverviewPage() {
             )}
           </div>
 
-          <div className="surface-card rounded-2xl p-5 sm:p-6">
-            <h3 className="text-sm font-semibold text-[var(--fc-text)]">Outcome Distribution</h3>
-            <p className="text-xs text-[var(--fc-text-muted)] mt-0.5 mb-5">
-              Success vs failure breakdown
-            </p>
+          <div className="surface-card rounded-xl sm:rounded-2xl p-4 sm:p-6 flex flex-col justify-between">
+            <div>
+              <h3 className="text-sm font-semibold text-[var(--fc-text)]">Outcome Distribution</h3>
+              <p className="text-xs text-[var(--fc-text-muted)] mt-0.5 mb-3 sm:mb-5">
+                Success vs failure breakdown
+              </p>
+            </div>
             {pieData.length > 0 ? (
-              <div className="h-[240px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={56} outerRadius={86} paddingAngle={3}>
-                      {pieData.map((entry) => (
-                        <Cell key={entry.name} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                  </PieChart>
-                </ResponsiveContainer>
+              <div className="space-y-3">
+                <div className="h-[170px] sm:h-[200px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={46} outerRadius={72} paddingAngle={3}>
+                        {pieData.map((entry) => (
+                          <Cell key={entry.name} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                {/* Clear visual legend for mobile touch users */}
+                <div className="flex items-center justify-around text-xs font-medium pt-2 border-t border-[var(--fc-border)]">
+                  <div className="flex items-center gap-1.5 text-[var(--fc-text)]">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#22C55E]" />
+                    <span>Succeeded ({stats?.successful_executions ?? 0})</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[var(--fc-text)]">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#EF4444]" />
+                    <span>Failed ({stats?.failed_executions ?? 0})</span>
+                  </div>
+                </div>
               </div>
             ) : (
-              <div className="h-[240px] flex flex-col items-center justify-center text-center px-4 border border-dashed border-[var(--fc-border-strong)] rounded-xl">
+              <div className="h-[180px] sm:h-[240px] flex flex-col items-center justify-center text-center px-4 border border-dashed border-[var(--fc-border-strong)] rounded-xl">
                 <Database className="w-6 h-6 text-[var(--fc-text-subtle)] mb-2" />
                 <p className="text-xs text-[var(--fc-text-muted)]">
                   Distribution populates automatically from recorded executions.
@@ -193,13 +208,13 @@ export function OverviewPage() {
         </div>
 
         {/* Lower Split: Recent Workflows & Popular Templates */}
-        <div className="grid lg:grid-cols-2 gap-5">
-          <div className="surface-card rounded-2xl p-5 sm:p-6">
-            <div className="flex items-center justify-between mb-4">
+        <div className="grid lg:grid-cols-2 gap-3.5 sm:gap-5">
+          <div className="surface-card rounded-xl sm:rounded-2xl p-4 sm:p-6">
+            <div className="flex items-center justify-between mb-3 sm:mb-4">
               <h3 className="text-sm font-semibold text-[var(--fc-text)]">
                 {isConnected ? 'Recent Workflows' : 'Local Preview Drafts'}
               </h3>
-              <Link to="/app/workflows" className="text-xs text-[#7C3AED] dark:text-[#A78BFA] hover:underline">
+              <Link to="/app/workflows" className="text-xs font-medium text-[#7C3AED] dark:text-[#A78BFA] hover:underline p-1">
                 View all
               </Link>
             </div>
@@ -215,13 +230,18 @@ export function OverviewPage() {
                     <Link
                       key={wf.id}
                       to={`/app/workflows/${wf.id}`}
-                      className="flex items-center justify-between gap-3 py-3 hover:bg-[var(--fc-elevated)]/40 px-2 rounded-lg transition-colors"
+                      className="flex items-center justify-between gap-3 py-3 px-2 sm:px-3 min-h-[48px] hover:bg-[var(--fc-elevated)]/40 active:bg-[var(--fc-elevated)] rounded-xl transition-colors"
                     >
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-[var(--fc-text)] truncate">{wf.name}</p>
-                        <p className="text-xs text-[var(--fc-text-muted)]">
-                          {wf.node_count} nodes · {wf.status}
-                        </p>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-[var(--fc-elevated)] text-[var(--fc-text-muted)] flex items-center justify-center shrink-0">
+                          <Workflow className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[var(--fc-text)] truncate">{wf.name}</p>
+                          <p className="text-[11px] text-[var(--fc-text-muted)]">
+                            {wf.node_count} nodes · {wf.status}
+                          </p>
+                        </div>
                       </div>
                       <ArrowRight className="w-4 h-4 text-[var(--fc-text-subtle)] shrink-0" />
                     </Link>
@@ -241,13 +261,18 @@ export function OverviewPage() {
                   <Link
                     key={wf.id}
                     to={`/app/workflows/${wf.id}`}
-                    className="flex items-center justify-between gap-3 py-3 hover:bg-[var(--fc-elevated)]/40 px-2 rounded-lg"
+                    className="flex items-center justify-between gap-3 py-3 px-2 sm:px-3 min-h-[48px] hover:bg-[var(--fc-elevated)]/40 active:bg-[var(--fc-elevated)] rounded-xl transition-colors"
                   >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-[var(--fc-text)] truncate">{wf.name}</p>
-                      <p className="text-xs text-[var(--fc-text-muted)]">
-                        {wf.nodes.length} nodes · Local draft
-                      </p>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-[var(--fc-elevated)] text-[var(--fc-text-muted)] flex items-center justify-center shrink-0">
+                        <Workflow className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[var(--fc-text)] truncate">{wf.name}</p>
+                        <p className="text-[11px] text-[var(--fc-text-muted)]">
+                          {wf.nodes.length} nodes · Local draft
+                        </p>
+                      </div>
                     </div>
                     <ArrowRight className="w-4 h-4 text-[var(--fc-text-subtle)] shrink-0" />
                   </Link>
@@ -256,14 +281,14 @@ export function OverviewPage() {
             )}
           </div>
 
-          <div className="surface-card rounded-2xl p-5 sm:p-6">
-            <div className="flex items-center justify-between mb-4">
+          <div className="surface-card rounded-xl sm:rounded-2xl p-4 sm:p-6">
+            <div className="flex items-center justify-between mb-3 sm:mb-4">
               <h3 className="text-sm font-semibold text-[var(--fc-text)]">
                 {isConnected ? 'Recent Executions' : 'Quick-Start Templates'}
               </h3>
               <Link
                 to={isConnected ? '/app/executions' : '/app/templates'}
-                className="text-xs text-[#7C3AED] dark:text-[#A78BFA] hover:underline"
+                className="text-xs font-medium text-[#7C3AED] dark:text-[#A78BFA] hover:underline p-1"
               >
                 View all
               </Link>
@@ -280,15 +305,23 @@ export function OverviewPage() {
                     <Link
                       key={ex.id}
                       to={`/app/executions?id=${ex.id}`}
-                      className="flex items-center justify-between gap-3 py-3 px-2 rounded-lg hover:bg-[var(--fc-elevated)]/40"
+                      className="flex items-center justify-between gap-3 py-3 px-2 sm:px-3 min-h-[48px] rounded-xl hover:bg-[var(--fc-elevated)]/40 active:bg-[var(--fc-elevated)] transition-colors"
                     >
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-[var(--fc-text)] truncate">{ex.workflow_name}</p>
-                        <p className="text-xs text-[var(--fc-text-muted)] font-mono-tabular">
-                          {ex.status} · {ex.duration_ms ?? 0} ms
-                        </p>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-[var(--fc-elevated)] text-[var(--fc-text-muted)] flex items-center justify-center shrink-0">
+                          <PlaySquare className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[var(--fc-text)] truncate">{ex.workflow_name}</p>
+                          <p className="text-[11px] text-[var(--fc-text-muted)] font-mono-tabular">
+                            <span className={`capitalize ${ex.status === 'completed' ? 'text-[#16A34A] dark:text-[#22C55E]' : ex.status === 'failed' ? 'text-[#DC2626] dark:text-[#EF4444]' : ''}`}>
+                              {ex.status}
+                            </span>{' '}
+                            · {ex.duration_ms ?? 0} ms
+                          </p>
+                        </div>
                       </div>
-                      <span className="text-xs text-[var(--fc-text-subtle)]">{ex.trigger_type}</span>
+                      <span className="text-[11px] text-[var(--fc-text-subtle)] shrink-0">{ex.trigger_type}</span>
                     </Link>
                   ))}
                 </div>
@@ -299,13 +332,18 @@ export function OverviewPage() {
                   <Link
                     key={tpl.id}
                     to={`/app/templates?preview=${tpl.slug}`}
-                    className="flex items-center justify-between gap-3 py-3 px-2 rounded-lg hover:bg-[var(--fc-elevated)]/40"
+                    className="flex items-center justify-between gap-3 py-3 px-2 sm:px-3 min-h-[48px] rounded-xl hover:bg-[var(--fc-elevated)]/40 active:bg-[var(--fc-elevated)] transition-colors"
                   >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-[var(--fc-text)] truncate">{tpl.name}</p>
-                      <p className="text-xs text-[var(--fc-text-muted)]">
-                        {tpl.category} · {tpl.nodes.length} nodes
-                      </p>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-[var(--fc-elevated)] text-[var(--fc-text-muted)] flex items-center justify-center shrink-0">
+                        <Workflow className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[var(--fc-text)] truncate">{tpl.name}</p>
+                        <p className="text-[11px] text-[var(--fc-text-muted)]">
+                          {tpl.category} · {tpl.nodes.length} nodes
+                        </p>
+                      </div>
                     </div>
                     <ArrowRight className="w-4 h-4 text-[var(--fc-text-subtle)] shrink-0" />
                   </Link>
@@ -316,7 +354,7 @@ export function OverviewPage() {
         </div>
 
         {/* System Health & Integration Readiness */}
-        <div className="surface-card rounded-2xl p-5 sm:p-6 grid md:grid-cols-2 gap-6">
+        <div className="surface-card rounded-xl sm:rounded-2xl p-4 sm:p-6 grid md:grid-cols-2 gap-5 sm:gap-6">
           <div>
             <h3 className="text-sm font-semibold text-[var(--fc-text)]">System Health</h3>
             <dl className="mt-3 space-y-2 text-xs">

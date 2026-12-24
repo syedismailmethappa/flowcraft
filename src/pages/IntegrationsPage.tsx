@@ -157,10 +157,10 @@ export function IntegrationsPage() {
                 </div>
                 <div className="pt-4 border-t border-[var(--fc-border)] space-y-3">
                   <p className="text-xs text-[var(--fc-text-subtle)] leading-relaxed">{item.setup}</p>
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center justify-between gap-3 pt-1">
                     <Link
                       to={item.link}
-                      className="inline-block text-xs font-medium text-[#7C3AED] dark:text-[#A78BFA] hover:underline"
+                      className="inline-flex items-center min-h-[36px] text-xs font-semibold text-[#7C3AED] dark:text-[#A78BFA] hover:underline"
                     >
                       {item.linkLabel} →
                     </Link>
@@ -169,10 +169,10 @@ export function IntegrationsPage() {
                         type="button"
                         disabled={isTesting}
                         onClick={() => testMut.mutate(item.testable!)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--fc-border-strong)] text-xs font-medium text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-lg border border-[var(--fc-border-strong)] bg-[var(--fc-card)] text-xs font-medium text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)] disabled:opacity-50"
                       >
                         {isTesting && <Loader2 className="w-3 h-3 animate-spin" />}
-                        Test Connection
+                        <span>Test Connection</span>
                       </button>
                     )}
                   </div>

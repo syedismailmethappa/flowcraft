@@ -157,7 +157,7 @@ export function WorkflowsPage() {
   return (
     <DashboardLayout title="Workflows">
       <div className="max-w-[1360px] mx-auto space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-xl font-semibold text-[var(--fc-text)]">
               {isConnected ? 'Workflows' : 'Local Preview Drafts'}
@@ -168,7 +168,7 @@ export function WorkflowsPage() {
                 : 'Stored in browser localStorage for UI inspection until the Django backend is connected.'}
             </p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
             <input
               ref={fileRef}
               type="file"
@@ -183,14 +183,14 @@ export function WorkflowsPage() {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--fc-border-strong)] bg-[var(--fc-card)] hover:bg-[var(--fc-elevated)] text-xs font-medium text-[var(--fc-text)] whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl border border-[var(--fc-border-strong)] bg-[var(--fc-card)] hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)] text-xs font-medium text-[var(--fc-text)] whitespace-nowrap min-h-[42px] sm:min-h-0"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>Import JSON</span>
             </button>
             <Link
               to="/app/workflows/new"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-medium whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] active:bg-[#6D28D9] text-white text-xs font-medium whitespace-nowrap min-h-[42px] sm:min-h-0 shadow-sm"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Create Workflow</span>
@@ -199,25 +199,25 @@ export function WorkflowsPage() {
         </div>
 
         {/* Filters */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[220px] max-w-md">
-            <Search className="w-4 h-4 text-[var(--fc-text-subtle)] absolute left-3 top-1/2 -translate-y-1/2" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative flex-1 w-full max-w-md">
+            <Search className="w-4 h-4 text-[var(--fc-text-subtle)] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name, description, or tag..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg bg-[var(--fc-card)] border border-[var(--fc-border)] text-sm text-[var(--fc-text)] focus:outline-none focus:border-[#8B5CF6]"
+              className="w-full pl-9 pr-3 py-2.5 sm:py-2 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] text-sm text-[var(--fc-text)] focus:outline-none focus:border-[#8B5CF6] min-h-[42px] sm:min-h-0"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center p-1 rounded-lg bg-[var(--fc-card)] border border-[var(--fc-border)]">
+          <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+            <div className="flex items-center p-1 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] shrink-0">
               {(['all', 'active', 'inactive', 'archived'] as const).map((status) => (
                 <button
                   key={status}
                   type="button"
                   onClick={() => setStatusFilter(status)}
-                  className={`px-3 py-1 rounded-md text-xs font-medium capitalize transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-3 py-1.5 sm:py-1 rounded-lg text-xs font-medium capitalize transition-colors whitespace-nowrap shrink-0 min-h-[36px] sm:min-h-0 flex items-center justify-center ${
                     statusFilter === status
                       ? 'bg-[#8B5CF6]/16 text-[#7C3AED] dark:text-[#C4B5FD]'
                       : 'text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]'
@@ -230,7 +230,7 @@ export function WorkflowsPage() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'updated' | 'created' | 'name')}
-              className="px-3 py-2 rounded-lg bg-[var(--fc-card)] border border-[var(--fc-border)] text-xs text-[var(--fc-text)]"
+              className="px-3 py-2 sm:py-1.5 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] text-xs text-[var(--fc-text)] shrink-0 min-h-[40px] sm:min-h-0 focus:outline-none focus:border-[#8B5CF6]"
             >
               <option value="updated">Last modified</option>
               <option value="created">Date created</option>
@@ -281,13 +281,13 @@ export function WorkflowsPage() {
                       <button
                         type="button"
                         onClick={() => setOpenMenuId(openMenuId === wf.id ? null : wf.id)}
-                        className="p-1.5 rounded-md text-[var(--fc-text-muted)] hover:bg-[var(--fc-elevated)]"
+                        className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[var(--fc-text-muted)] hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)] -mr-2"
                         aria-label="Workflow actions"
                       >
                         <MoreHorizontal className="w-4 h-4" />
                       </button>
                       {openMenuId === wf.id && (
-                        <div className="absolute right-0 mt-1 w-44 surface-card rounded-xl shadow-2xl p-1.5 z-20 text-xs">
+                        <div className="absolute right-0 mt-1 w-48 surface-card rounded-xl shadow-2xl p-1.5 z-20 text-xs border border-[var(--fc-border)]">
                           <button
                             type="button"
                             onClick={() => {
@@ -304,16 +304,16 @@ export function WorkflowsPage() {
                                 pushToast({ title: 'Duplicated local draft', variant: 'success' });
                               }
                             }}
-                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md hover:bg-[var(--fc-elevated)] text-left"
+                            className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)] text-left min-h-[38px]"
                           >
-                            <Copy className="w-3.5 h-3.5" /> Duplicate
+                            <Copy className="w-3.5 h-3.5 shrink-0" /> Duplicate
                           </button>
                           <button
                             type="button"
                             onClick={() => handleExport(wf)}
-                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md hover:bg-[var(--fc-elevated)] text-left"
+                            className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)] text-left min-h-[38px]"
                           >
-                            <Download className="w-3.5 h-3.5" /> Export JSON
+                            <Download className="w-3.5 h-3.5 shrink-0" /> Export JSON
                           </button>
                           <button
                             type="button"
@@ -325,9 +325,9 @@ export function WorkflowsPage() {
                                 saveLocalDraft({ ...wf, status: 'archived' });
                               }
                             }}
-                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md hover:bg-[var(--fc-elevated)] text-left"
+                            className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)] text-left min-h-[38px]"
                           >
-                            <Archive className="w-3.5 h-3.5" /> Archive
+                            <Archive className="w-3.5 h-3.5 shrink-0" /> Archive
                           </button>
                           <button
                             type="button"
@@ -340,9 +340,9 @@ export function WorkflowsPage() {
                                 pushToast({ title: 'Local draft deleted', variant: 'info' });
                               }
                             }}
-                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md hover:bg-[var(--fc-elevated)] text-left text-[#DC2626] dark:text-[#EF4444]"
+                            className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)] text-left min-h-[38px] text-[#DC2626] dark:text-[#EF4444]"
                           >
-                            <Trash2 className="w-3.5 h-3.5" /> Delete
+                            <Trash2 className="w-3.5 h-3.5 shrink-0" /> Delete
                           </button>
                         </div>
                       )}
@@ -368,16 +368,16 @@ export function WorkflowsPage() {
                   <div className="flex items-center justify-between gap-2">
                     <Link
                       to={`/app/workflows/${wf.id}`}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7C3AED] dark:text-[#A78BFA] hover:underline"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg min-h-[36px] text-xs font-semibold text-[#7C3AED] dark:text-[#A78BFA] hover:bg-[#8B5CF6]/10 active:bg-[#8B5CF6]/20 transition-colors"
                     >
-                      <Play className="w-3 h-3" />
+                      <Play className="w-3.5 h-3.5" />
                       <span>Open Editor</span>
                     </Link>
                     {isConnected && (
                       <button
                         type="button"
                         onClick={() => toggleStatus.mutate(wf)}
-                        className="text-xs text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]"
+                        className="px-2.5 py-1.5 rounded-lg min-h-[36px] text-xs font-medium text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] transition-colors"
                       >
                         {wf.status === 'active' ? 'Deactivate' : 'Activate'}
                       </button>

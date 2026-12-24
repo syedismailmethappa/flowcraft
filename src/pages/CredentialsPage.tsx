@@ -87,14 +87,14 @@ export function CredentialsPage() {
             type="button"
             disabled={!isConnected}
             onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-medium disabled:opacity-45"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] active:bg-[#6D28D9] text-white text-xs font-semibold min-h-[42px] sm:min-h-0 disabled:opacity-45 shadow-sm"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Credential</span>
           </button>
         </div>
 
-        <div className="surface-card rounded-2xl p-5 flex items-start gap-3 text-xs text-[var(--fc-text-muted)]">
+        <div className="surface-card rounded-2xl p-4 sm:p-5 flex items-start gap-3 text-xs text-[var(--fc-text-muted)]">
           <ShieldCheck className="w-4 h-4 text-[#22C55E] shrink-0 mt-0.5" />
           <p className="leading-relaxed">
             Credential secrets are never stored in browser storage, exported workflow JSON, or execution logs. Set <span className="font-mono-tabular text-[var(--fc-text)]">FIELD_ENCRYPTION_KEY</span> inside <span className="font-mono-tabular text-[var(--fc-text)]">backend/.env</span> before storing credentials.
@@ -115,46 +115,91 @@ export function CredentialsPage() {
             <p className="text-sm text-[var(--fc-text-muted)]">No encrypted credentials stored yet.</p>
           </div>
         ) : (
-          <div className="surface-card rounded-2xl overflow-hidden overflow-x-auto">
-            <table className="w-full text-left text-xs min-w-[680px]">
-              <thead className="border-b border-[var(--fc-border)] bg-[var(--fc-sidebar)] text-[var(--fc-text-muted)]">
-                <tr>
-                  <th className="py-3 px-4 font-medium">Name</th>
-                  <th className="py-3 px-4 font-medium">Type</th>
-                  <th className="py-3 px-4 font-medium">Identifier</th>
-                  <th className="py-3 px-4 font-medium">Status</th>
-                  <th className="py-3 px-4 font-medium text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--fc-border)]">
-                {(listQuery.data ?? []).map((cred) => (
-                  <tr key={cred.id}>
-                    <td className="py-3 px-4 font-medium text-[var(--fc-text)]">{cred.name}</td>
-                    <td className="py-3 px-4 font-mono-tabular text-[var(--fc-text-muted)]">{cred.credential_type}</td>
-                    <td className="py-3 px-4 font-mono-tabular text-[var(--fc-text-muted)]">{cred.masked_identifier}</td>
-                    <td className="py-3 px-4 capitalize text-[var(--fc-text)]">{cred.status}</td>
-                    <td className="py-3 px-4 text-right space-x-2">
+          <>
+            {/* Mobile Card List (< sm) */}
+            <div className="space-y-3 sm:hidden">
+              {(listQuery.data ?? []).map((cred) => (
+                <div key={cred.id} className="surface-card rounded-2xl p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-[var(--fc-text)]">{cred.name}</p>
+                      <p className="font-mono-tabular text-xs text-[var(--fc-text-muted)] mt-0.5">
+                        {cred.masked_identifier}
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#8B5CF6]/12 text-[#7C3AED] dark:text-[#C4B5FD] capitalize">
+                      {cred.status}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs text-[var(--fc-text-subtle)] pt-2 border-t border-[var(--fc-border)]">
+                    <span className="font-mono-tabular text-[11px]">{cred.credential_type}</span>
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => testMut.mutate(cred.id)}
-                        className="px-2.5 py-1 rounded-md border border-[var(--fc-border-strong)] hover:bg-[var(--fc-elevated)]"
+                        disabled={testMut.isPending}
+                        className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--fc-border-strong)] bg-[var(--fc-card)] hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)] text-xs font-medium text-[var(--fc-text)]"
                       >
                         Test
                       </button>
                       <button
                         type="button"
                         onClick={() => deleteMut.mutate(cred.id)}
-                        className="p-1.5 rounded-md text-[#DC2626] dark:text-[#EF4444] hover:bg-[var(--fc-elevated)] align-middle"
+                        disabled={deleteMut.isPending}
+                        className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg border border-[var(--fc-border-strong)] text-[#DC2626] dark:text-[#EF4444] hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)]"
                         aria-label="Delete credential"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
-                    </td>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table (sm+) */}
+            <div className="hidden sm:block surface-card rounded-2xl overflow-hidden overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[680px]">
+                <thead className="border-b border-[var(--fc-border)] bg-[var(--fc-sidebar)] text-[var(--fc-text-muted)]">
+                  <tr>
+                    <th className="py-3 px-4 font-medium">Name</th>
+                    <th className="py-3 px-4 font-medium">Type</th>
+                    <th className="py-3 px-4 font-medium">Identifier</th>
+                    <th className="py-3 px-4 font-medium">Status</th>
+                    <th className="py-3 px-4 font-medium text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-[var(--fc-border)]">
+                  {(listQuery.data ?? []).map((cred) => (
+                    <tr key={cred.id}>
+                      <td className="py-3 px-4 font-medium text-[var(--fc-text)]">{cred.name}</td>
+                      <td className="py-3 px-4 font-mono-tabular text-[var(--fc-text-muted)]">{cred.credential_type}</td>
+                      <td className="py-3 px-4 font-mono-tabular text-[var(--fc-text-muted)]">{cred.masked_identifier}</td>
+                      <td className="py-3 px-4 capitalize text-[var(--fc-text)]">{cred.status}</td>
+                      <td className="py-3 px-4 text-right space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => testMut.mutate(cred.id)}
+                          className="px-2.5 py-1 rounded-md border border-[var(--fc-border-strong)] hover:bg-[var(--fc-elevated)]"
+                        >
+                          Test
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteMut.mutate(cred.id)}
+                          className="p-1.5 rounded-md text-[#DC2626] dark:text-[#EF4444] hover:bg-[var(--fc-elevated)] align-middle"
+                          aria-label="Delete credential"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

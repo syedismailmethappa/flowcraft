@@ -103,7 +103,7 @@ export function SchedulesPage() {
   return (
     <DashboardLayout title="Schedules">
       <div className="max-w-[1200px] mx-auto space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div>
             <h2 className="text-xl font-semibold text-[var(--fc-text)]">Scheduled Workflows</h2>
             <p className="text-sm text-[var(--fc-text-muted)] mt-1">{subtitleText}</p>
@@ -112,32 +112,32 @@ export function SchedulesPage() {
             type="button"
             disabled={!isConnected}
             onClick={() => setOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#8B5CF6] text-white text-xs font-medium disabled:opacity-45"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-medium disabled:opacity-45 w-full sm:w-auto shrink-0"
           >
             <Plus className="w-3.5 h-3.5" /> New Schedule
           </button>
         </div>
 
-        <div className="surface-card rounded-2xl p-4 space-y-2 text-xs text-[var(--fc-text-muted)]">
+        <div className="surface-card rounded-2xl p-4 space-y-2.5 text-xs text-[var(--fc-text-muted)]">
           {isExternalMode ? (
             <>
               <div className="font-medium text-[var(--fc-text)]">
                 External HTTP Scheduler Mode (<span className="font-mono-tabular">SCHEDULER_MODE=external</span>)
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <code className="px-2.5 py-1.5 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border)] font-mono-tabular text-[var(--fc-text)] break-all">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <code className="px-2.5 py-2 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border)] font-mono-tabular text-[var(--fc-text)] break-all text-[11px] sm:text-xs">
                   POST {externalDispatchUrl}
                 </code>
                 <button
                   type="button"
                   onClick={handleCopyDispatchUrl}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--fc-border-strong)] text-[var(--fc-text)] hover:bg-[var(--fc-sidebar)]"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg border border-[var(--fc-border-strong)] bg-[var(--fc-card)] text-[var(--fc-text)] hover:bg-[var(--fc-sidebar)] active:bg-[var(--fc-elevated)] shrink-0 transition-colors"
                 >
                   {copiedUrl ? <Check className="w-3.5 h-3.5 text-[#10B981]" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedUrl ? 'Copied' : 'Copy URL'}
+                  <span>{copiedUrl ? 'Copied' : 'Copy URL'}</span>
                 </button>
               </div>
-              <p>
+              <p className="leading-relaxed">
                 Configure your external cron job (e.g. cron-job.org) to send a <span className="font-mono-tabular">POST</span> request with header{' '}
                 <span className="font-mono-tabular">X-FlowCraft-Scheduler-Secret: &lt;EXTERNAL_SCHEDULER_SECRET&gt;</span> and JSON body{' '}
                 <span className="font-mono-tabular">{'{}'}</span>. Never place the secret in URL query parameters.
@@ -173,66 +173,138 @@ export function SchedulesPage() {
             <p className="text-sm text-[var(--fc-text-muted)]">No schedules created yet.</p>
           </div>
         ) : (
-          <div className="surface-card rounded-2xl overflow-hidden overflow-x-auto">
-            <table className="w-full text-left text-xs min-w-[820px]">
-              <thead className="border-b border-[var(--fc-border)] bg-[var(--fc-sidebar)] text-[var(--fc-text-muted)]">
-                <tr>
-                  <th className="py-3 px-4 font-medium">Workflow</th>
-                  <th className="py-3 px-4 font-medium">Cron</th>
-                  <th className="py-3 px-4 font-medium">Timezone</th>
-                  <th className="py-3 px-4 font-medium">Last Run</th>
-                  <th className="py-3 px-4 font-medium">Next Run</th>
-                  <th className="py-3 px-4 font-medium">Status</th>
-                  <th className="py-3 px-4 font-medium text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--fc-border)]">
-                {(listQuery.data ?? []).map((sch) => (
-                  <tr key={sch.id}>
-                    <td className="py-3 px-4 font-medium text-[var(--fc-text)]">
-                      <div>{sch.workflow_name}</div>
+          <>
+            {/* Mobile Cards View (< sm) */}
+            <div className="sm:hidden space-y-3">
+              {(listQuery.data ?? []).map((sch) => (
+                <div key={sch.id} className="surface-card rounded-xl p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-[var(--fc-text)] truncate">{sch.workflow_name}</p>
+                      {sch.description && (
+                        <p className="text-xs text-[var(--fc-text-muted)] mt-0.5">{sch.description}</p>
+                      )}
                       {sch.last_error && (
-                        <div className="text-[11px] font-normal text-[#DC2626] dark:text-[#FCA5A5] mt-0.5 max-w-xs truncate" title={sch.last_error}>
-                          {sch.last_error}
-                        </div>
+                        <p className="text-[11px] text-[#DC2626] dark:text-[#FCA5A5] mt-1">{sch.last_error}</p>
                       )}
-                    </td>
-                    <td className="py-3 px-4 font-mono-tabular text-[var(--fc-text-muted)]">{sch.cron_expression}</td>
-                    <td className="py-3 px-4 text-[var(--fc-text-muted)]">{sch.timezone}</td>
-                    <td className="py-3 px-4 font-mono-tabular text-[var(--fc-text-muted)]">
-                      {sch.last_run_at ? new Date(sch.last_run_at).toLocaleString() : '—'}
-                      {sch.last_status && (
-                        <span className={`ml-1.5 capitalize ${sch.last_status === 'failed' ? 'text-[#DC2626] dark:text-[#F87171]' : ''}`}>
-                          ({sch.last_status})
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 font-mono-tabular text-[var(--fc-text-muted)]">
-                      {sch.next_run_at ? new Date(sch.next_run_at).toLocaleString() : '—'}
-                    </td>
-                    <td className="py-3 px-4">{sch.is_enabled ? 'Enabled' : 'Disabled'}</td>
-                    <td className="py-3 px-4 text-right space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => toggleMut.mutate({ id: sch.id, is_enabled: !sch.is_enabled })}
-                        className="px-2.5 py-1 rounded-md border border-[var(--fc-border-strong)]"
-                      >
-                        {sch.is_enabled ? 'Disable' : 'Enable'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteMut.mutate(sch.id)}
-                        className="p-1.5 rounded-md text-[#DC2626] dark:text-[#EF4444]"
-                        aria-label="Delete schedule"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 ${
+                        sch.is_enabled
+                          ? 'bg-[#16A34A]/14 text-[#16A34A] dark:text-[#22C55E]'
+                          : 'bg-[var(--fc-elevated)] text-[var(--fc-text-muted)]'
+                      }`}
+                    >
+                      {sch.is_enabled ? 'Active' : 'Disabled'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs text-[var(--fc-text-muted)] pt-2 border-t border-[var(--fc-border)]">
+                    <div>
+                      <span className="text-[10px] text-[var(--fc-text-subtle)] block">Cron Expression</span>
+                      <span className="font-mono-tabular text-[var(--fc-text)]">{sch.cron_expression}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-[var(--fc-text-subtle)] block">Timezone</span>
+                      <span className="text-[var(--fc-text)] truncate block">{sch.timezone}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-[var(--fc-text-subtle)] block">Next Fire Time</span>
+                      <span className="font-mono-tabular text-[11px] text-[var(--fc-text)]">
+                        {sch.next_run_at ? new Date(sch.next_run_at).toLocaleString() : '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-[var(--fc-text-subtle)] block">Last Run</span>
+                      <span className="font-mono-tabular text-[11px] text-[var(--fc-text)]">
+                        {sch.last_run_at ? new Date(sch.last_run_at).toLocaleString() : '—'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--fc-border)]">
+                    <button
+                      type="button"
+                      onClick={() => toggleMut.mutate({ id: sch.id, is_enabled: !sch.is_enabled })}
+                      className="flex-1 py-2 px-3 min-h-[38px] rounded-lg border border-[var(--fc-border-strong)] text-xs font-medium text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)] transition-colors text-center"
+                    >
+                      {sch.is_enabled ? 'Disable' : 'Enable'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteMut.mutate(sch.id)}
+                      className="p-2 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-[#DC2626] dark:text-[#EF4444] border border-[#DC2626]/20 hover:bg-[#DC2626]/10"
+                      aria-label="Delete schedule"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table View (sm+) */}
+            <div className="hidden sm:block surface-card rounded-2xl overflow-hidden overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[820px]">
+                <thead className="border-b border-[var(--fc-border)] bg-[var(--fc-sidebar)] text-[var(--fc-text-muted)]">
+                  <tr>
+                    <th className="py-3 px-4 font-medium">Workflow</th>
+                    <th className="py-3 px-4 font-medium">Cron</th>
+                    <th className="py-3 px-4 font-medium">Timezone</th>
+                    <th className="py-3 px-4 font-medium">Last Run</th>
+                    <th className="py-3 px-4 font-medium">Next Run</th>
+                    <th className="py-3 px-4 font-medium">Status</th>
+                    <th className="py-3 px-4 font-medium text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-[var(--fc-border)]">
+                  {(listQuery.data ?? []).map((sch) => (
+                    <tr key={sch.id}>
+                      <td className="py-3 px-4 font-medium text-[var(--fc-text)]">
+                        <div>{sch.workflow_name}</div>
+                        {sch.last_error && (
+                          <div className="text-[11px] font-normal text-[#DC2626] dark:text-[#FCA5A5] mt-0.5 max-w-xs truncate" title={sch.last_error}>
+                            {sch.last_error}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-mono-tabular text-[var(--fc-text-muted)]">{sch.cron_expression}</td>
+                      <td className="py-3 px-4 text-[var(--fc-text-muted)]">{sch.timezone}</td>
+                      <td className="py-3 px-4 font-mono-tabular text-[var(--fc-text-muted)]">
+                        {sch.last_run_at ? new Date(sch.last_run_at).toLocaleString() : '—'}
+                        {sch.last_status && (
+                          <span className={`ml-1.5 capitalize ${sch.last_status === 'failed' ? 'text-[#DC2626] dark:text-[#F87171]' : ''}`}>
+                            ({sch.last_status})
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-mono-tabular text-[var(--fc-text-muted)]">
+                        {sch.next_run_at ? new Date(sch.next_run_at).toLocaleString() : '—'}
+                      </td>
+                      <td className="py-3 px-4">{sch.is_enabled ? 'Enabled' : 'Disabled'}</td>
+                      <td className="py-3 px-4 text-right space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleMut.mutate({ id: sch.id, is_enabled: !sch.is_enabled })}
+                          className="px-2.5 py-1 rounded-md border border-[var(--fc-border-strong)] hover:bg-[var(--fc-elevated)]"
+                        >
+                          {sch.is_enabled ? 'Disable' : 'Enable'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteMut.mutate(sch.id)}
+                          className="p-1.5 rounded-md text-[#DC2626] dark:text-[#EF4444] hover:bg-[#DC2626]/10"
+                          aria-label="Delete schedule"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

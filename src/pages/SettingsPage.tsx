@@ -86,7 +86,7 @@ export function SettingsPage() {
           <p className="text-xs text-[var(--fc-text-muted)]">
             Point the frontend to your locally running Django 5.2 server. Trailing <span className="font-mono-tabular">/api</span> or <span className="font-mono-tabular">/api/v1</span> suffixes are stripped automatically to avoid duplicate prefixes.
           </p>
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-col sm:flex-row gap-2.5">
             <input
               type="url"
               value={draftOrigin}
@@ -95,28 +95,30 @@ export function SettingsPage() {
                 if (urlError) setUrlError(null);
               }}
               placeholder={defaultApiOrigin}
-              className="flex-1 min-w-[240px] px-3.5 py-2 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-sm font-mono-tabular"
+              className="flex-1 w-full px-3.5 py-2.5 sm:py-2 rounded-xl bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-sm font-mono-tabular min-h-[42px] sm:min-h-0 focus:outline-none focus:border-[#8B5CF6]"
             />
-            <button
-              type="button"
-              onClick={() => void handleSaveAndTest()}
-              disabled={checking}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-medium disabled:opacity-60"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
-              <span>Save & Test</span>
-            </button>
-            {hasCustomApiOrigin && (
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => void handleReset()}
+                onClick={() => void handleSaveAndTest()}
                 disabled={checking}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--fc-border-strong)] text-xs font-medium text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] disabled:opacity-60"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] active:bg-[#6D28D9] text-white text-xs font-semibold min-h-[42px] sm:min-h-0 disabled:opacity-60 shadow-sm"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset to .env</span>
+                <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
+                <span>Save & Test</span>
               </button>
-            )}
+              {hasCustomApiOrigin && (
+                <button
+                  type="button"
+                  onClick={() => void handleReset()}
+                  disabled={checking}
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl border border-[var(--fc-border-strong)] text-xs font-medium text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] active:bg-[var(--fc-elevated)] min-h-[42px] sm:min-h-0 disabled:opacity-60"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset to .env</span>
+                </button>
+              )}
+            </div>
           </div>
           {urlError && (
             <p className="text-xs text-[#DC2626] dark:text-[#F87171]">{urlError}</p>
@@ -142,16 +144,16 @@ export function SettingsPage() {
 
         <div className="surface-card rounded-2xl p-6 space-y-4">
           <h2 className="text-base font-semibold text-[var(--fc-text)]">Appearance</h2>
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2">
             {(['dark', 'light'] as const).map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setTheme(t)}
-                className={`px-4 py-2 rounded-lg text-xs font-medium capitalize border transition-colors ${
+                className={`px-4 py-2.5 sm:py-2 rounded-xl text-xs font-medium capitalize border transition-colors min-h-[42px] sm:min-h-0 flex items-center justify-center ${
                   theme === t
                     ? 'bg-[#8B5CF6]/16 border-[#8B5CF6]/50 text-[#7C3AED] dark:text-[#C4B5FD]'
-                    : 'border-[var(--fc-border-strong)] text-[var(--fc-text-muted)]'
+                    : 'border-[var(--fc-border-strong)] text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]'
                 }`}
               >
                 {t} Theme

@@ -24,7 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { BackendStatusBanner } from '../components/BackendStatusBanner';
 import { BrandMark } from '../components/BrandMark';
 import { authApi } from '../services/api';
@@ -44,6 +44,23 @@ const NAV_ITEMS = [
   { to: '/app/docs', label: 'Documentation', icon: BookOpen },
 ];
 
+const BOTTOM_NAV_TABS = [
+  { to: '/app', label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/app/workflows', label: 'Workflows', icon: Workflow },
+  { to: '/app/templates', label: 'Templates', icon: LayoutGrid },
+  { to: '/app/executions', label: 'Runs', icon: PlaySquare },
+];
+
+const SECONDARY_ROUTES = [
+  '/app/integrations',
+  '/app/credentials',
+  '/app/webhooks',
+  '/app/schedules',
+  '/app/activity',
+  '/app/settings',
+  '/app/docs',
+];
+
 export function DashboardLayout({ title, children }: { title?: string; children: ReactNode }) {
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
@@ -61,6 +78,9 @@ export function DashboardLayout({ title, children }: { title?: string; children:
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const isSecondaryActive = SECONDARY_ROUTES.some((path) => location.pathname.startsWith(path));
 
   const handleLogout = async () => {
     setProfileOpen(false);
@@ -172,27 +192,53 @@ export function DashboardLayout({ title, children }: { title?: string; children:
       {/* Mobile Drawer */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-[70] lg:hidden flex">
-          <div className="absolute inset-0 bg-black/60" onClick={() => setMobileNavOpen(false)} />
+          <div
+            className="absolute inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+            onClick={() => setMobileNavOpen(false)}
+          />
           <motion.aside
-            initial={{ x: -260 }}
+            initial={{ x: -280 }}
             animate={{ x: 0 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="relative w-[256px] max-w-[82vw] h-full surface-sidebar border-r flex flex-col"
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="relative w-[280px] max-w-[85vw] h-full surface-sidebar border-r flex flex-col shadow-2xl"
           >
-            <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--fc-border)]">
+            <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--fc-border)] shrink-0">
               <Link to="/" onClick={() => setMobileNavOpen(false)} className="flex items-center gap-2.5">
-                <BrandMark className="w-6 h-6" />
-                <span className="text-sm font-semibold">FlowCraft AI</span>
+                <BrandMark className="w-6 h-6 shrink-0" />
+                <span className="text-sm font-semibold text-[var(--fc-text)]">FlowCraft AI</span>
               </Link>
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
-                className="p-2 text-[var(--fc-text-muted)]"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)]"
                 aria-label="Close navigation menu"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
+
+            {/* Connection Status Pill in Drawer */}
+            <div className="px-4 py-2 border-b border-[var(--fc-border)] bg-[var(--fc-elevated)]/40 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--fc-text-muted)]">Status:</span>
+                <span
+                  className={`font-medium ${
+                    backendHealth.status === 'ok'
+                      ? 'text-[#16A34A] dark:text-[#22C55E]'
+                      : backendHealth.status === 'error'
+                        ? 'text-[#DC2626] dark:text-[#EF4444]'
+                        : 'text-[#D97706] dark:text-[#F59E0B]'
+                  }`}
+                >
+                  {backendHealth.status === 'ok'
+                    ? 'Backend Online'
+                    : backendHealth.status === 'error'
+                      ? 'Connection Error'
+                      : 'Local Preview'}
+                </span>
+              </div>
+            </div>
+
             <nav className="flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-1">
               {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
                 <NavLink
@@ -201,18 +247,59 @@ export function DashboardLayout({ title, children }: { title?: string; children:
                   end={end}
                   onClick={() => setMobileNavOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium ${
+                    `flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-colors ${
                       isActive
-                        ? 'bg-[#8B5CF6]/14 text-[#7C3AED] dark:text-[#C4B5FD]'
-                        : 'text-[var(--fc-text-muted)] hover:bg-[var(--fc-elevated)]'
+                        ? 'bg-[#8B5CF6]/16 text-[#7C3AED] dark:text-[#C4B5FD]'
+                        : 'text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)]'
                     }`
                   }
                 >
                   <Icon className="w-4 h-4 shrink-0" />
-                  <span>{label}</span>
+                  <span className="truncate">{label}</span>
                 </NavLink>
               ))}
             </nav>
+
+            <div className="p-3 border-t border-[var(--fc-border)] surface-card shrink-0 space-y-2">
+              <div className="flex items-center justify-between px-1">
+                <div className="min-w-0 pr-2">
+                  <p className="text-xs font-semibold text-[var(--fc-text)] truncate">
+                    {user ? user.full_name || user.email : 'Guest Preview'}
+                  </p>
+                  <p className="text-[11px] text-[var(--fc-text-muted)] truncate">
+                    {user ? user.email : 'Local Session'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-[var(--fc-border)] text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] shrink-0"
+                  aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+                >
+                  {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                </button>
+              </div>
+
+              {user ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full flex items-center justify-center gap-2 px-3 py-2 min-h-[40px] rounded-lg text-xs font-medium text-[#DC2626] dark:text-[#EF4444] border border-[#DC2626]/20 hover:bg-[#DC2626]/10 transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Sign Out
+                </button>
+              ) : (
+                <Link
+                  to="/auth/sign-in"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="w-full flex items-center justify-center gap-2 px-3 py-2 min-h-[40px] rounded-lg text-xs font-medium text-white bg-[#8B5CF6] hover:bg-[#7C3AED] transition-colors"
+                >
+                  <User className="w-3.5 h-3.5" />
+                  Sign In
+                </Link>
+              )}
+            </div>
           </motion.aside>
         </div>
       )}
@@ -221,22 +308,24 @@ export function DashboardLayout({ title, children }: { title?: string; children:
       <div className="flex-1 flex flex-col min-w-0">
         <BackendStatusBanner />
 
-        <header className="h-16 px-4 lg:px-6 border-b border-[var(--fc-border)] surface-base/90 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="h-14 sm:h-16 px-3.5 sm:px-6 border-b border-[var(--fc-border)] surface-base/90 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden p-2 rounded-lg text-[var(--fc-text-muted)] hover:bg-[var(--fc-elevated)]"
+              className="lg:hidden min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)]"
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
             </button>
             {title && (
-              <h1 className="text-base font-semibold text-[var(--fc-text)] truncate">{title}</h1>
+              <h1 className="text-sm sm:text-base font-semibold text-[var(--fc-text)] truncate max-w-[130px] xs:max-w-[180px] sm:max-w-none">
+                {title}
+              </h1>
             )}
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
@@ -251,7 +340,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
             <button
               type="button"
               onClick={toggleTheme}
-              className="p-2 rounded-lg text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] transition-colors"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] transition-colors"
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -264,7 +353,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
                   setNotifOpen((v) => !v);
                   setProfileOpen(false);
                 }}
-                className="p-2 rounded-lg text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] transition-colors"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] transition-colors"
                 aria-label="Notifications"
               >
                 <Bell className="w-4 h-4" />
@@ -288,10 +377,10 @@ export function DashboardLayout({ title, children }: { title?: string; children:
                   setProfileOpen((v) => !v);
                   setNotifOpen(false);
                 }}
-                className="inline-flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-2 py-1.5 rounded-lg text-xs text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
                 aria-label="Account menu"
               >
-                <span className="w-7 h-7 rounded-lg bg-[#8B5CF6]/18 text-[#7C3AED] dark:text-[#C4B5FD] flex items-center justify-center">
+                <span className="w-7 h-7 rounded-lg bg-[#8B5CF6]/18 text-[#7C3AED] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
                   <User className="w-3.5 h-3.5" />
                 </span>
                 <span className="hidden md:inline max-w-[120px] truncate">
@@ -341,7 +430,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
 
             <Link
               to="/app/workflows/new"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 min-h-[38px] rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Create Workflow</span>
@@ -350,8 +439,56 @@ export function DashboardLayout({ title, children }: { title?: string; children:
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-6 min-w-0">{children}</main>
+        {/* Main Content with bottom padding to avoid mobile bottom bar collision */}
+        <main className="flex-1 p-3.5 sm:p-5 lg:p-6 min-w-0 pb-24 lg:pb-6">{children}</main>
       </div>
+
+      {/* Fixed Mobile Bottom Tab Bar */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 surface-card border-t border-[var(--fc-border)] bg-[var(--fc-sidebar)]/95 backdrop-blur-md px-1.5 py-1 grid grid-cols-5 items-center pb-[max(0.35rem,env(safe-area-inset-bottom))]"
+      >
+        {BOTTOM_NAV_TABS.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              `flex flex-col items-center justify-center min-h-[46px] py-1 px-1 rounded-xl text-[10px] font-medium transition-colors ${
+                isActive
+                  ? 'text-[#7C3AED] dark:text-[#C4B5FD]'
+                  : 'text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]'
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.2]' : ''}`} />
+                <span className="mt-1 tracking-tight truncate max-w-[54px]">{label}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+
+        <button
+          type="button"
+          onClick={() => setMobileNavOpen(true)}
+          className={`flex flex-col items-center justify-center min-h-[46px] py-1 px-1 rounded-xl text-[10px] font-medium transition-colors ${
+            isSecondaryActive
+              ? 'text-[#7C3AED] dark:text-[#C4B5FD]'
+              : 'text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]'
+          }`}
+          aria-label="Open full workspace navigation"
+        >
+          <div className="relative">
+            <Menu className="w-5 h-5" />
+            {isSecondaryActive && (
+              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#8B5CF6]" />
+            )}
+          </div>
+          <span className="mt-1 tracking-tight">More</span>
+        </button>
+      </nav>
     </div>
   );
 }

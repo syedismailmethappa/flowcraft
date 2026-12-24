@@ -97,24 +97,24 @@ export function TemplatesPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[220px] max-w-md">
-            <Search className="w-4 h-4 text-[var(--fc-text-subtle)] absolute left-3 top-1/2 -translate-y-1/2" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative flex-1 w-full max-w-md">
+            <Search className="w-4 h-4 text-[var(--fc-text-subtle)] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search templates..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg bg-[var(--fc-card)] border border-[var(--fc-border)] text-sm text-[var(--fc-text)] focus:outline-none focus:border-[#8B5CF6]"
+              className="w-full pl-9 pr-3 py-2.5 sm:py-2 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] text-sm text-[var(--fc-text)] focus:outline-none focus:border-[#8B5CF6] min-h-[42px] sm:min-h-0"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[var(--fc-card)] border border-[var(--fc-border)]">
+          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] overflow-x-auto max-w-full pb-1 sm:pb-1 scrollbar-none">
             {categories.map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setCategory(cat)}
-                className={`px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                className={`px-3 py-1.5 sm:py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors min-h-[36px] sm:min-h-0 flex items-center justify-center ${
                   category === cat
                     ? 'bg-[#8B5CF6]/16 text-[#7C3AED] dark:text-[#C4B5FD]'
                     : 'text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]'
@@ -150,21 +150,21 @@ export function TemplatesPage() {
                       : `Requires: ${tpl.required_credentials.join(', ')}`}
                   </span>
                 </p>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => setParams({ preview: tpl.slug })}
-                    className="text-xs font-medium text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]"
+                    className="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)] transition-colors"
                   >
                     Preview Graph
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleUseTemplate(tpl)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#7C3AED] dark:text-[#A78BFA] hover:underline"
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 text-xs font-semibold bg-[#8B5CF6]/10 hover:bg-[#8B5CF6]/20 text-[#7C3AED] dark:text-[#C4B5FD] active:scale-[0.98] transition-all"
                   >
                     <span>Use Template</span>
-                    <ArrowRight className="w-3 h-3" />
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
