@@ -360,10 +360,27 @@ def test_hybrid_deployment_config_files_exist_and_stay_free_tier():
     assert "EXECUTION_MODE" in render_yaml and "sync" in render_yaml
     assert "SCHEDULER_MODE" in render_yaml and "external" in render_yaml
     assert "DATABASE_URL_UNPOOLED" in render_yaml
+    assert "dockerCommand: /app/start-render.sh" in render_yaml
+    assert "sh -c" not in render_yaml
     assert "type: pserv" not in render_yaml
     assert "type: redis" not in render_yaml
     assert "type: worker" not in render_yaml
     assert "type: cron" not in render_yaml
+
+    startup_script = _REPO_ROOT / "backend" / "start-render.sh"
+    assert startup_script.is_file()
+    raw_script = startup_script.read_bytes()
+    assert b"\r\n" not in raw_script
+    script_text = raw_script.decode("utf-8")
+    assert script_text.startswith("#!/bin/sh\n")
+    assert "set -e" in script_text
+    assert 'DATABASE_URL="$DATABASE_URL_UNPOOLED" python manage.py migrate --noinput' in script_text
+    assert "python manage.py collectstatic --noinput" in script_text
+    assert "python manage.py seed_templates" in script_text
+    assert "exec python -m uvicorn config.asgi:application" in script_text
+
+    dockerfile_text = (_REPO_ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
+    assert "chmod 755 /app/start-render.sh" in dockerfile_text
 
     redirects = (_REPO_ROOT / "public" / "_redirects").read_text(encoding="utf-8")
     assert "/* /index.html 200" in redirects

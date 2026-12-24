@@ -73,9 +73,9 @@ Save `FIELD_ENCRYPTION_KEY` in a secure password manager. Losing or rotating it 
 - **Dockerfile Path:** `./Dockerfile`
 - **Docker Context:** `.`
 - **Health Check Path:** `/api/health/`
-- **Docker Command:** Match the `dockerCommand` in `render.yaml` so migrations, `collectstatic`, and `seed_templates` run before `exec python -m uvicorn ...` and abort startup loudly on any failure.
+- **Docker Command:** `/app/start-render.sh` (runs migrations via `DATABASE_URL_UNPOOLED` when available while preserving pooled `DATABASE_URL` at runtime, `collectstatic`, and `seed_templates` before `exec python -m uvicorn ...`).
 
-Note: Render Free does not include paid `preDeployCommand`; running migrations via `set -e` in `dockerCommand` ensures a failing migration aborts the deployment before Uvicorn serves traffic.
+Note: Render Free does not include paid `preDeployCommand`; using `backend/start-render.sh` with `set -e` ensures any failing migration or startup step aborts the deployment before Uvicorn serves traffic while avoiding Render's inline `sh -c` quoting error.
 
 ---
 

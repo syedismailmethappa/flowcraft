@@ -15,10 +15,10 @@ services:
     dockerContext: .
     autoDeploy: true
     healthCheckPath: /api/health/
-    # Render Free does not include paid preDeployCommand; run migrations against the direct
-    # unpooled Neon URL (if provided) before exec-ing Uvicorn so any migration/static error
-    # fails the deploy instead of serving a broken application.
-    dockerCommand: sh -c 'set -e; if [ -n "$DATABASE_URL_UNPOOLED" ]; then DATABASE_URL="$DATABASE_URL_UNPOOLED" python manage.py migrate --noinput; else python manage.py migrate --noinput; fi; python manage.py collectstatic --noinput; python manage.py seed_templates; exec python -m uvicorn config.asgi:application --host 0.0.0.0 --port "${PORT:-8000}" --workers "${UVICORN_WORKERS:-1}" --proxy-headers --forwarded-allow-ips="*" --timeout-keep-alive 30 --timeout-graceful-shutdown 20'
+    # Render Free does not include paid preDeployCommand; /app/start-render.sh runs migrations
+    # (preferring DATABASE_URL_UNPOOLED), collectstatic, and seed_templates with `set -e` before
+    # exec-ing Uvicorn so any startup failure aborts the deploy loudly.
+    dockerCommand: /app/start-render.sh
     envVars:
       - key: DJANGO_SETTINGS_MODULE
         value: config.settings.production
