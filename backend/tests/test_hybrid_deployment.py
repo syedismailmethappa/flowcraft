@@ -382,8 +382,11 @@ def test_hybrid_deployment_config_files_exist_and_stay_free_tier():
     dockerfile_text = (_REPO_ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
     assert "chmod 755 /app/start-render.sh" in dockerfile_text
 
-    redirects = (_REPO_ROOT / "public" / "_redirects").read_text(encoding="utf-8")
-    assert "/* /index.html 200" in redirects
+    # Ensure conflicting _redirects catch-all is removed (prevents Wrangler error 100324)
+    assert not (_REPO_ROOT / "public" / "_redirects").exists()
+    wrangler_cfg = (_REPO_ROOT / "wrangler.jsonc").read_text(encoding="utf-8")
+    assert '"directory": "./dist"' in wrangler_cfg
+    assert '"not_found_handling": "single-page-application"' in wrangler_cfg
     assert (_REPO_ROOT / "public" / "_headers").is_file()
     assert (_REPO_ROOT / ".env.hybrid.example").is_file()
 

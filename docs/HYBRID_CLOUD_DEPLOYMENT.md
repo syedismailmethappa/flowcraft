@@ -4,7 +4,7 @@ Deploy FlowCraft AI at zero mandatory monthly cost by splitting responsibilities
 
 | Layer | Service | Role |
 | --- | --- | --- |
-| Frontend | **Cloudflare Pages** | React 19 + Vite static SPA (`dist/`), global CDN, SPA fallback (`public/_redirects`) |
+| Frontend | **Cloudflare Workers / Pages** | React 19 + Vite static SPA (`dist/`), global CDN, SPA fallback (`wrangler.jsonc` `single-page-application`) |
 | Backend | **Render Free Web Service** | Django 5.2 LTS API via `backend/Dockerfile` (`EXECUTION_MODE=sync`, `SCHEDULER_MODE=external`) |
 | Database | **Neon Free PostgreSQL** | External SSL PostgreSQL with pooled runtime URL (`-pooler.`) and direct migration URL |
 | Scheduler | **cron-job.org** | Authenticated `POST /api/v1/schedules/external-dispatch/` triggers (no Redis or Celery Beat) |
@@ -125,20 +125,20 @@ Leave `REDIS_URL` empty in sync/external mode.
 
 ---
 
-## 6. Deploy the React Frontend on Cloudflare Pages
+## 6. Deploy the React Frontend on Cloudflare Workers (Static Assets) or Pages
 
-1. In Cloudflare Dashboard → **Workers & Pages → Create → Pages → Connect to Git**.
+1. In Cloudflare Dashboard → **Workers & Pages → Create → Connect to Git** (Workers Static Assets uses `/wrangler.jsonc` directly).
 2. Select your repository and configure:
-   - **Framework preset:** Vite (or None)
    - **Root directory:** `/` (repository root)
    - **Build command:** `npm run build`
    - **Build output directory:** `dist`
 3. Add the build environment variables:
    - `VITE_API_ORIGIN=https://<your-service>.onrender.com`
    - `VITE_WS_ORIGIN=wss://<your-service>.onrender.com`
-4. Deploy. Vite automatically copies:
-   - `public/_redirects` → `dist/_redirects` (`/* /index.html 200` for React Router SPA routes)
-   - `public/_headers` → `dist/_headers` (security headers, immutable `/assets/*` caching, no-store `index.html`).
+4. Deploy.
+   - SPA route fallback is handled natively by `wrangler.jsonc` (`"assets": { "directory": "./dist", "not_found_handling": "single-page-application" }`).
+   - Do **not** add `/* /index.html 200` to `public/_redirects` — Wrangler rejects it as an infinite loop (`Error code: 100324`).
+   - Security and cache headers remain in `public/_headers` → copied to `dist/_headers` automatically by Vite.
 
 ---
 
@@ -242,7 +242,8 @@ Security built into `ExternalScheduleDispatchView`:
 | `HTTP 401` on `external-dispatch` | Missing or mismatched `X-FlowCraft-Scheduler-Secret`. |
 | `HTTP 503` on `external-dispatch` | `SCHEDULER_MODE` is not `external`, or `EXTERNAL_SCHEDULER_SECRET` is shorter than 16 characters. |
 | Migrations fail with prepared-statement/advisory-lock errors | Set `DATABASE_URL_UNPOOLED` to the Neon direct hostname (without `-pooler.`). |
-| Frontend opens local routes with 404 | Confirm `dist/_redirects` exists in Cloudflare Pages build output (`/* /index.html 200`). |
+| `Invalid _redirects configuration` / Error `100324` | Remove `/* /index.html 200` from `public/_redirects`. Use `wrangler.jsonc` with `"not_found_handling": "single-page-application"` instead. |
+| Frontend opens local routes with 404 | Confirm `wrangler.jsonc` sets `"directory": "./dist"` and `"not_found_handling": "single-page-application"`. |
 | WebSocket status stays disconnected | In `sync` mode without Redis/Channels layer, live progress uses adaptive HTTP polling automatically. |
 
 ---

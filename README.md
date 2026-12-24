@@ -6,9 +6,9 @@ FlowCraft AI is a visual AI workflow automation platform built with a **React 19
 
 ## Production Deployment Options
 
-### Option 1: Zero-Cost Hybrid Cloud (Cloudflare Pages + Render Free + Neon + cron-job.org)
-Deploy the React SPA on **Cloudflare Pages**, the Django backend on a **Render Free Web Service** (`render.yaml`, `EXECUTION_MODE=sync`, `SCHEDULER_MODE=external`), PostgreSQL on **Neon Free** (SSL pooled + direct migration URLs), and scheduled workflows via **cron-job.org** (`POST /api/v1/schedules/external-dispatch/`). No Redis, paid workers, or credit-card-gated VPS required.
-- See **[Zero-Cost Hybrid Cloud Deployment Guide](docs/HYBRID_CLOUD_DEPLOYMENT.md)** *(includes `render.yaml`, `public/_redirects`, `.env.hybrid.example`, and honest free-tier limits)*.
+### Option 1: Zero-Cost Hybrid Cloud (Cloudflare Workers / Pages + Render Free + Neon + cron-job.org)
+Deploy the React SPA on **Cloudflare Workers Static Assets** (via `wrangler.jsonc`, or **Cloudflare Pages**), the Django backend on a **Render Free Web Service** (`render.yaml`, `EXECUTION_MODE=sync`, `SCHEDULER_MODE=external`), PostgreSQL on **Neon Free** (SSL pooled + direct migration URLs), and scheduled workflows via **cron-job.org** (`POST /api/v1/schedules/external-dispatch/`). No Redis, paid workers, or credit-card-gated VPS required.
+- See **[Zero-Cost Hybrid Cloud Deployment Guide](docs/HYBRID_CLOUD_DEPLOYMENT.md)** *(includes `render.yaml`, `wrangler.jsonc`, `public/_headers`, `.env.hybrid.example`, and honest free-tier limits)*.
 
 ### Option 2: Railway (Free-Credit Option for Sync or Multi-Service Celery Mode)
 Deploy separate `frontend`, `backend`, `postgres` (plus optional `redis`, `celery-worker`, and `celery-beat`) services with Railway-managed HTTPS and dynamic `$PORT` binding using the existing Dockerfiles and configs under `/railway/`.
@@ -29,7 +29,7 @@ See the complete step-by-step guide: **[Oracle Cloud Production Deployment Guide
 ## Repository Layout
 
 - `/` — Frontend React SPA (kept at repository root for Vite dev/build tooling and Docker multi-stage build).
-- `/public/` — Static Cloudflare Pages rules (`_redirects` SPA fallback and `_headers` security/cache rules).
+- `/wrangler.jsonc` & `/public/_headers` — Cloudflare Workers Static Assets SPA routing (`not_found_handling: "single-page-application"`) and security/cache headers.
 - `/render.yaml` — Backend-only Render Free Web Service Blueprint (plus `.env.hybrid.example` at repository root).
 - `/backend/` — Django 5.2 LTS API, split settings (`base`, `local`, `production`, `testing`), Channels ASGI app, Celery worker & Beat tasks, 34-node Python DAG execution engine, and pytest suite.
 - `/railway/` — Railway Config-as-Code service files (`backend.toml`, `frontend.toml`, `celery-worker.toml`, `celery-beat.toml`), plus `.env.railway.example` at repository root.

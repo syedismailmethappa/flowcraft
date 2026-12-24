@@ -1,0 +1,13 @@
+{
+  // Cloudflare Workers Static Assets configuration for FlowCraft AI (React + Vite SPA).
+  // SPA routing is handled natively via `not_found_handling: "single-page-application"`
+  // so no `public/_redirects` catch-all rule is needed (avoids Wrangler error 100324).
+  // API and WebSocket traffic continues pointing directly to the Render Django backend
+  // via build-time VITE_API_ORIGIN and VITE_WS_ORIGIN environment variables.
+  "name": "flowcraft-ai",
+  "compatibility_date": "2026-12-22",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
