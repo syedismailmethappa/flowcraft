@@ -16,11 +16,12 @@
   --fc-text: #0F172A;
   --fc-text-muted: #475569;
   --fc-text-subtle: #64748B;
-  --fc-violet: #7C3AED;
-  --fc-blue: #2563EB;
-  --fc-cyan: #0891B2;
+  --fc-violet: #EA4B71;
+  --fc-blue: #D63B61;
+  --fc-cyan: #F5A623;
+  --fc-pink: #FFB3C7;
   --fc-success: #16A34A;
-  --fc-warning: #D97706;
+  --fc-warning: #F5A623;
   --fc-error: #DC2626;
   --fc-dot-grid: rgba(15, 23, 42, 0.12);
 }
@@ -35,11 +36,12 @@
   --fc-text: #F8FAFC;
   --fc-text-muted: #94A3B8;
   --fc-text-subtle: #64748B;
-  --fc-violet: #8B5CF6;
-  --fc-blue: #3B82F6;
-  --fc-cyan: #22D3EE;
+  --fc-violet: #EA4B71;
+  --fc-blue: #FFB3C7;
+  --fc-cyan: #F5A623;
+  --fc-pink: #FFB3C7;
   --fc-success: #22C55E;
-  --fc-warning: #F59E0B;
+  --fc-warning: #F5A623;
   --fc-error: #EF4444;
   --fc-dot-grid: rgba(148, 163, 184, 0.16);
 }
@@ -118,7 +120,7 @@
   inset: 0;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.35), rgba(59, 130, 246, 0.2), rgba(148, 163, 184, 0.08));
+  background: linear-gradient(135deg, rgba(234, 75, 113, 0.42), rgba(245, 166, 35, 0.28), rgba(255, 179, 199, 0.14));
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -226,3 +228,161 @@
   background-size: 200% 100%;
   animation: fcShimmer 1.6s ease-in-out infinite;
 }
+
+/* =========================================================
+   Obsidian Studio Glass, Luminous Grid & 3D Depth System
+   ========================================================= */
+
+.fc-canvas-grid {
+  background-color: #F4F6FA;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.dark .fc-canvas-grid {
+  background-color: #0B0D12;
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.fc-perspective-stage {
+  perspective: 1450px;
+  perspective-origin: 50% 42%;
+}
+
+.fc-preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.fc-studio-bezel {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(226, 232, 240, 0.72));
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow:
+    0 32px 80px -24px rgba(15, 23, 42, 0.25),
+    0 0 0 1px rgba(255, 255, 255, 0.65) inset;
+}
+
+.dark .fc-studio-bezel {
+  background: linear-gradient(145deg, rgba(71, 85, 105, 0.42), rgba(15, 23, 42, 0.58) 48%, rgba(30, 41, 59, 0.46));
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow:
+    0 45px 120px -25px rgba(0, 0, 0, 0.85),
+    0 0 90px -20px rgba(234, 75, 113, 0.22),
+    0 0 70px -25px rgba(245, 166, 35, 0.18),
+    inset 0 1px 0 rgba(255, 179, 199, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.5);
+}
+
+.fc-studio-window {
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 24px 60px -18px rgba(15, 23, 42, 0.2);
+}
+
+.dark .fc-studio-window {
+  background: linear-gradient(180deg, #101319 0%, #0B0D12 100%);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow:
+    0 30px 70px -20px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.fc-glass-panel {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  box-shadow: 0 16px 40px -12px rgba(15, 23, 42, 0.14);
+}
+
+.dark .fc-glass-panel {
+  background: rgba(17, 20, 27, 0.84);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow:
+    0 20px 50px -14px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Luminous workflow edge styling in React Flow */
+.dark .react-flow__edge-path {
+  stroke: #FFB3C7;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 5px rgba(234, 75, 113, 0.5));
+}
+
+.react-flow__edge-path {
+  stroke-width: 2;
+}
+
+.dark .react-flow__edge.selected .react-flow__edge-path,
+.dark .react-flow__edge:hover .react-flow__edge-path {
+  stroke: #EA4B71;
+  filter: drop-shadow(0 0 8px rgba(234, 75, 113, 0.85));
+}
+
+/* Subtle 3D elevation on KPI and dashboard cards */
+.fc-card-3d {
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 220ms ease, box-shadow 220ms ease;
+  transform: translateZ(0);
+}
+
+.fc-card-3d:hover {
+  transform: translateY(-2px) scale(1.008);
+  border-color: rgba(234, 75, 113, 0.42);
+}
+
+.dark .fc-card-3d:hover {
+  box-shadow:
+    0 16px 36px -14px rgba(0, 0, 0, 0.75),
+    0 0 28px -12px rgba(234, 75, 113, 0.36),
+    inset 0 1px 0 rgba(255, 179, 199, 0.14);
+}
+
+@keyframes fcFloat3d {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.fc-float-subtle {
+  animation: fcFloat3d 7s ease-in-out infinite;
+}
+
+@keyframes fcGridDrift {
+  0% {
+    transform: perspective(600px) rotateX(62deg) translateY(0px);
+  }
+  100% {
+    transform: perspective(600px) rotateX(62deg) translateY(48px);
+  }
+}
+
+.fc-floor-grid {
+  background-image:
+    linear-gradient(to right, rgba(234, 75, 113, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 166, 35, 0.13) 1px, transparent 1px);
+  background-size: 48px 48px;
+  animation: fcGridDrift 12s linear infinite;
+  mask-image: radial-gradient(ellipse 68% 65% at 50% 50%, #000 18%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 68% 65% at 50% 50%, #000 18%, transparent 78%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-float-subtle,
+  .fc-floor-grid {
+    animation: none;
+  }
+  .fc-card-3d:hover {
+    transform: none;
+  }
+}
+

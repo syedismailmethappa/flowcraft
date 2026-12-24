@@ -81,7 +81,7 @@ export function validateWorkflowGraph(
   }
 
   if (executionOrder.length !== nodes.length) {
-    errors.push('Cycle detected. FlowCraft AI requires a directed acyclic graph (DAG).');
+    errors.push('Cycle detected. X8N AI requires a directed acyclic graph (DAG).');
   }
 
   for (const n of nodes) {

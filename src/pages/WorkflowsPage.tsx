@@ -190,7 +190,7 @@ export function WorkflowsPage() {
             </button>
             <Link
               to="/app/workflows/new"
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] active:bg-[#6D28D9] text-white text-xs font-medium whitespace-nowrap min-h-[42px] sm:min-h-0 shadow-sm"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-[#EA4B71] hover:bg-[#D63B61] active:bg-[#6D28D9] text-white text-xs font-medium whitespace-nowrap min-h-[42px] sm:min-h-0 shadow-sm"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Create Workflow</span>
@@ -207,7 +207,7 @@ export function WorkflowsPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name, description, or tag..."
-              className="w-full pl-9 pr-3 py-2.5 sm:py-2 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] text-sm text-[var(--fc-text)] focus:outline-none focus:border-[#8B5CF6] min-h-[42px] sm:min-h-0"
+              className="w-full pl-9 pr-3 py-2.5 sm:py-2 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] text-sm text-[var(--fc-text)] focus:outline-none focus:border-[#EA4B71] min-h-[42px] sm:min-h-0"
             />
           </div>
           <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
@@ -219,7 +219,7 @@ export function WorkflowsPage() {
                   onClick={() => setStatusFilter(status)}
                   className={`px-3 py-1.5 sm:py-1 rounded-lg text-xs font-medium capitalize transition-colors whitespace-nowrap shrink-0 min-h-[36px] sm:min-h-0 flex items-center justify-center ${
                     statusFilter === status
-                      ? 'bg-[#8B5CF6]/16 text-[#7C3AED] dark:text-[#C4B5FD]'
+                      ? 'bg-[#EA4B71]/16 text-[#D63B61] dark:text-[#FFB3C7]'
                       : 'text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]'
                   }`}
                 >
@@ -230,7 +230,7 @@ export function WorkflowsPage() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'updated' | 'created' | 'name')}
-              className="px-3 py-2 sm:py-1.5 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] text-xs text-[var(--fc-text)] shrink-0 min-h-[40px] sm:min-h-0 focus:outline-none focus:border-[#8B5CF6]"
+              className="px-3 py-2 sm:py-1.5 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] text-xs text-[var(--fc-text)] shrink-0 min-h-[40px] sm:min-h-0 focus:outline-none focus:border-[#EA4B71]"
             >
               <option value="updated">Last modified</option>
               <option value="created">Date created</option>
@@ -250,7 +250,7 @@ export function WorkflowsPage() {
             <div className="mt-5 flex items-center justify-center gap-3">
               <Link
                 to="/app/workflows/new"
-                className="px-4 py-2 rounded-lg bg-[#8B5CF6] text-white text-xs font-medium"
+                className="px-4 py-2 rounded-lg bg-[#EA4B71] text-white text-xs font-medium"
               >
                 Create Workflow
               </Link>
@@ -267,13 +267,13 @@ export function WorkflowsPage() {
             {filtered.map((wf) => (
               <div
                 key={wf.id}
-                className="surface-card rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-[#8B5CF6]/40 transition-colors relative"
+                className="surface-card rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-[#EA4B71]/40 transition-colors relative"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <Link
                       to={`/app/workflows/${wf.id}`}
-                      className="text-base font-semibold text-[var(--fc-text)] hover:text-[#7C3AED] dark:hover:text-[#A78BFA] transition-colors leading-snug"
+                      className="text-base font-semibold text-[var(--fc-text)] hover:text-[#D63B61] dark:hover:text-[#FFB3C7] transition-colors leading-snug"
                     >
                       {wf.name}
                     </Link>
@@ -368,7 +368,7 @@ export function WorkflowsPage() {
                   <div className="flex items-center justify-between gap-2">
                     <Link
                       to={`/app/workflows/${wf.id}`}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg min-h-[36px] text-xs font-semibold text-[#7C3AED] dark:text-[#A78BFA] hover:bg-[#8B5CF6]/10 active:bg-[#8B5CF6]/20 transition-colors"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg min-h-[36px] text-xs font-semibold text-[#D63B61] dark:text-[#FFB3C7] hover:bg-[#EA4B71]/10 active:bg-[#EA4B71]/20 transition-colors"
                     >
                       <Play className="w-3.5 h-3.5" />
                       <span>Open Editor</span>

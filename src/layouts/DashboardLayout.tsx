@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   KeyRound,
+  Layers,
   LayoutDashboard,
   LayoutGrid,
   LogOut,
@@ -31,8 +32,9 @@ import { authApi } from '../services/api';
 import { useAppStore } from '../stores/appStore';
 
 const NAV_ITEMS = [
-  { to: '/app', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/app/workflows', label: 'Workflows', icon: Workflow },
+  { to: '/app', label: 'Studio Canvas', icon: Workflow, end: true },
+  { to: '/app/overview', label: 'Overview', icon: LayoutDashboard },
+  { to: '/app/workflows', label: 'Workflows', icon: Layers },
   { to: '/app/templates', label: 'Templates', icon: LayoutGrid },
   { to: '/app/executions', label: 'Executions', icon: PlaySquare },
   { to: '/app/integrations', label: 'Integrations', icon: Plug },
@@ -45,9 +47,9 @@ const NAV_ITEMS = [
 ];
 
 const BOTTOM_NAV_TABS = [
-  { to: '/app', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/app/workflows', label: 'Workflows', icon: Workflow },
-  { to: '/app/templates', label: 'Templates', icon: LayoutGrid },
+  { to: '/app', label: 'Studio', icon: Workflow, end: true },
+  { to: '/app/overview', label: 'Overview', icon: LayoutDashboard },
+  { to: '/app/workflows', label: 'Workflows', icon: Layers },
   { to: '/app/executions', label: 'Runs', icon: PlaySquare },
 ];
 
@@ -100,16 +102,16 @@ export function DashboardLayout({ title, children }: { title?: string; children:
     <div className="min-h-screen flex surface-base">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col border-r surface-sidebar shrink-0 sticky top-0 h-screen transition-[width] duration-200 ${
+        className={`hidden lg:flex flex-col border-r surface-sidebar dark:bg-[#0D1017]/95 dark:border-white/[0.07] shrink-0 sticky top-0 h-screen transition-[width] duration-200 ${
           sidebarCollapsed ? 'w-[72px]' : 'w-[244px]'
         }`}
       >
         <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--fc-border)]">
-          <Link to="/" className="flex items-center gap-2.5 min-w-0 whitespace-nowrap shrink-0">
+          <Link to="/app" className="flex items-center gap-2.5 min-w-0 whitespace-nowrap shrink-0">
             <BrandMark className="w-6 h-6 shrink-0" />
             {!sidebarCollapsed && (
               <span className="text-sm font-semibold tracking-tight text-[var(--fc-text)]">
-                FlowCraft AI
+                X8N AI
               </span>
             )}
           </Link>
@@ -131,10 +133,10 @@ export function DashboardLayout({ title, children }: { title?: string; children:
               end={end}
               title={sidebarCollapsed ? label : undefined}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors whitespace-nowrap ${
+                `flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-all whitespace-nowrap border ${
                   isActive
-                    ? 'bg-[#8B5CF6]/14 text-[#7C3AED] dark:text-[#C4B5FD]'
-                    : 'text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)]'
+                    ? 'bg-gradient-to-r from-[#EA4B71]/18 to-[#F5A623]/14 text-[#EA4B71] dark:text-white border-[#EA4B71]/40 dark:shadow-[0_0_20px_-8px_rgba(234,75,113,0.55)]'
+                    : 'border-transparent text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)]'
                 }`
               }
             >
@@ -203,9 +205,9 @@ export function DashboardLayout({ title, children }: { title?: string; children:
             className="relative w-[280px] max-w-[85vw] h-full surface-sidebar border-r flex flex-col shadow-2xl"
           >
             <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--fc-border)] shrink-0">
-              <Link to="/" onClick={() => setMobileNavOpen(false)} className="flex items-center gap-2.5">
+              <Link to="/app" onClick={() => setMobileNavOpen(false)} className="flex items-center gap-2.5">
                 <BrandMark className="w-6 h-6 shrink-0" />
-                <span className="text-sm font-semibold text-[var(--fc-text)]">FlowCraft AI</span>
+                <span className="text-sm font-semibold text-[var(--fc-text)]">X8N AI</span>
               </Link>
               <button
                 type="button"
@@ -249,7 +251,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
                   className={({ isActive }) =>
                     `flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-colors ${
                       isActive
-                        ? 'bg-[#8B5CF6]/16 text-[#7C3AED] dark:text-[#C4B5FD]'
+                        ? 'bg-[#EA4B71]/16 text-[#EA4B71] dark:text-[#FFB3C7]'
                         : 'text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] active:bg-[var(--fc-elevated)]'
                     }`
                   }
@@ -293,7 +295,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
                 <Link
                   to="/auth/sign-in"
                   onClick={() => setMobileNavOpen(false)}
-                  className="w-full flex items-center justify-center gap-2 px-3 py-2 min-h-[40px] rounded-lg text-xs font-medium text-white bg-[#8B5CF6] hover:bg-[#7C3AED] transition-colors"
+                  className="w-full flex items-center justify-center gap-2 px-3 py-2 min-h-[40px] rounded-lg text-xs font-medium text-white bg-[#EA4B71] hover:bg-[#D63B61] transition-colors"
                 >
                   <User className="w-3.5 h-3.5" />
                   Sign In
@@ -308,7 +310,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
       <div className="flex-1 flex flex-col min-w-0">
         <BackendStatusBanner />
 
-        <header className="h-14 sm:h-16 px-3.5 sm:px-6 border-b border-[var(--fc-border)] surface-base/90 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between gap-3">
+        <header className="h-14 sm:h-16 px-3.5 sm:px-6 border-b border-[var(--fc-border)] dark:border-white/[0.07] surface-base/90 dark:bg-[#0B0D12]/85 backdrop-blur-xl sticky top-0 z-30 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -380,7 +382,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
                 className="inline-flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-2 py-1.5 rounded-lg text-xs text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
                 aria-label="Account menu"
               >
-                <span className="w-7 h-7 rounded-lg bg-[#8B5CF6]/18 text-[#7C3AED] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-lg bg-[#EA4B71]/18 text-[#EA4B71] dark:text-[#FFB3C7] flex items-center justify-center shrink-0">
                   <User className="w-3.5 h-3.5" />
                 </span>
                 <span className="hidden md:inline max-w-[120px] truncate">
@@ -418,7 +420,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
                     <Link
                       to="/auth/sign-in"
                       onClick={() => setProfileOpen(false)}
-                      className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[#7C3AED] dark:text-[#A78BFA] hover:bg-[var(--fc-elevated)]"
+                      className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[#EA4B71] dark:text-[#FFB3C7] hover:bg-[var(--fc-elevated)]"
                     >
                       <User className="w-3.5 h-3.5" />
                       Sign In
@@ -430,7 +432,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
 
             <Link
               to="/app/workflows/new"
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 min-h-[38px] rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 min-h-[38px] rounded-xl bg-gradient-to-r from-[#EA4B71] to-[#F5A623] hover:from-[#D63B61] hover:to-[#DF9112] text-white text-xs font-semibold shadow-[0_0_20px_-6px_rgba(234,75,113,0.72)] transition-all whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Create Workflow</span>
@@ -439,8 +441,8 @@ export function DashboardLayout({ title, children }: { title?: string; children:
           </div>
         </header>
 
-        {/* Main Content with bottom padding to avoid mobile bottom bar collision */}
-        <main className="flex-1 p-3.5 sm:p-5 lg:p-6 min-w-0 pb-24 lg:pb-6">{children}</main>
+        {/* Main Content with subtle architectural depth backdrop & mobile bottom bar clearance */}
+        <main className="flex-1 p-3.5 sm:p-5 lg:p-6 min-w-0 pb-24 lg:pb-6 dark:bg-[radial-gradient(ellipse_75%_45%_at_50%_-10%,rgba(234,75,113,0.09),transparent_68%)]">{children}</main>
       </div>
 
       {/* Fixed Mobile Bottom Tab Bar */}
@@ -456,7 +458,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
             className={({ isActive }) =>
               `flex flex-col items-center justify-center min-h-[46px] py-1 px-1 rounded-xl text-[10px] font-medium transition-colors ${
                 isActive
-                  ? 'text-[#7C3AED] dark:text-[#C4B5FD]'
+                  ? 'text-[#EA4B71] dark:text-[#FFB3C7]'
                   : 'text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]'
               }`
             }
@@ -475,7 +477,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
           onClick={() => setMobileNavOpen(true)}
           className={`flex flex-col items-center justify-center min-h-[46px] py-1 px-1 rounded-xl text-[10px] font-medium transition-colors ${
             isSecondaryActive
-              ? 'text-[#7C3AED] dark:text-[#C4B5FD]'
+              ? 'text-[#EA4B71] dark:text-[#FFB3C7]'
               : 'text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]'
           }`}
           aria-label="Open full workspace navigation"
@@ -483,7 +485,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
           <div className="relative">
             <Menu className="w-5 h-5" />
             {isSecondaryActive && (
-              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#8B5CF6]" />
+              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#EA4B71]" />
             )}
           </div>
           <span className="mt-1 tracking-tight">More</span>

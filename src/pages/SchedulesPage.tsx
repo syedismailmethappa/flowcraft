@@ -112,7 +112,7 @@ export function SchedulesPage() {
             type="button"
             disabled={!isConnected}
             onClick={() => setOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-medium disabled:opacity-45 w-full sm:w-auto shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 rounded-lg bg-[#EA4B71] hover:bg-[#D63B61] text-white text-xs font-medium disabled:opacity-45 w-full sm:w-auto shrink-0"
           >
             <Plus className="w-3.5 h-3.5" /> New Schedule
           </button>
@@ -351,7 +351,7 @@ export function SchedulesPage() {
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setOpen(false)} className="px-4 py-2 rounded-lg border border-[var(--fc-border-strong)] text-xs">Cancel</button>
-            <button type="submit" className="px-4 py-2 rounded-lg bg-[#8B5CF6] text-white text-xs font-medium">Create Schedule</button>
+            <button type="submit" className="px-4 py-2 rounded-lg bg-[#EA4B71] text-white text-xs font-medium">Create Schedule</button>
           </div>
         </form>
       </Modal>

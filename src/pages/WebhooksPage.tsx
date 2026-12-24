@@ -88,7 +88,7 @@ Invoke-RestMethod -Method Post -Uri $url -ContentType "application/json" -Header
             type="button"
             disabled={!isConnected}
             onClick={() => setOpen(true)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] active:bg-[#6D28D9] text-white text-xs font-semibold min-h-[42px] sm:min-h-0 disabled:opacity-45 shadow-sm"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-[#EA4B71] hover:bg-[#D63B61] active:bg-[#6D28D9] text-white text-xs font-semibold min-h-[42px] sm:min-h-0 disabled:opacity-45 shadow-sm"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Webhook</span>
@@ -199,7 +199,7 @@ Invoke-RestMethod -Method Post -Uri $url -ContentType "application/json" -Header
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setOpen(false)} className="px-4 py-2 rounded-lg border border-[var(--fc-border-strong)] text-xs">Cancel</button>
-            <button type="submit" className="px-4 py-2 rounded-lg bg-[#8B5CF6] text-white text-xs font-medium">Create</button>
+            <button type="submit" className="px-4 py-2 rounded-lg bg-[#EA4B71] text-white text-xs font-medium">Create</button>
           </div>
         </form>
       </Modal>
@@ -215,7 +215,7 @@ Invoke-RestMethod -Method Post -Uri $url -ContentType "application/json" -Header
             <button
               type="button"
               onClick={() => rotatedSecret && copyText(rotatedSecret, 'webhook secret')}
-              className="px-4 py-2 rounded-lg bg-[#8B5CF6] text-white text-xs font-medium"
+              className="px-4 py-2 rounded-lg bg-[#EA4B71] text-white text-xs font-medium"
             >
               Copy Secret
             </button>

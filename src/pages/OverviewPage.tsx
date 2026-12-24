@@ -91,7 +91,7 @@ export function OverviewPage() {
             </Link>
             <Link
               to="/app/workflows/new"
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] active:bg-[#6D28D9] text-white text-xs font-medium transition-colors text-center whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 rounded-xl bg-gradient-to-r from-[#EA4B71] to-[#F5A623] hover:from-[#D63B61] hover:to-[#DF9112] text-white text-xs font-semibold shadow-[0_0_24px_-6px_rgba(234,75,113,0.68)] transition-all text-center whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>New Workflow</span>
@@ -99,26 +99,38 @@ export function OverviewPage() {
           </div>
         </div>
 
-        {/* KPI Grid */}
+        {/* KPI Grid with subtle 3D depth */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-          {kpis.map((item) => (
-            <div key={item.label} className="surface-card rounded-xl sm:rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between">
-              <p className="text-[11px] sm:text-xs text-[var(--fc-text-muted)] font-medium truncate">{item.label}</p>
-              <p className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-semibold font-mono-tabular text-[var(--fc-text)] tracking-tight">
-                {statsQuery.isLoading ? (
-                  <span className="inline-block w-16 h-6 rounded fc-skeleton" />
-                ) : (
-                  item.value
-                )}
-              </p>
-              <p className="mt-0.5 sm:mt-1 text-[10px] sm:text-[11px] text-[var(--fc-text-subtle)] truncate">{item.sub}</p>
-            </div>
-          ))}
+          {kpis.map((item, idx) => {
+            const accents = ['#EA4B71', '#10B981', '#F5A623', '#FFB3C7', '#10B981', '#EF4444', '#F5A623', '#EA4B71'];
+            const accent = accents[idx % accents.length];
+            return (
+              <div
+                key={item.label}
+                className="fc-card-3d surface-card dark:bg-[#10131B]/90 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between relative overflow-hidden"
+              >
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-8 -right-8 w-24 h-24 rounded-full opacity-0 dark:opacity-20 blur-2xl"
+                  style={{ backgroundColor: accent }}
+                />
+                <p className="relative text-[11px] sm:text-xs text-[var(--fc-text-muted)] font-medium truncate">{item.label}</p>
+                <p className="relative mt-1.5 sm:mt-2 text-xl sm:text-2xl font-semibold font-mono-tabular text-[var(--fc-text)] tracking-tight">
+                  {statsQuery.isLoading ? (
+                    <span className="inline-block w-16 h-6 rounded fc-skeleton" />
+                  ) : (
+                    item.value
+                  )}
+                </p>
+                <p className="relative mt-0.5 sm:mt-1 text-[10px] sm:text-[11px] text-[var(--fc-text-subtle)] truncate">{item.sub}</p>
+              </div>
+            );
+          })}
         </div>
 
         {/* Charts Row */}
         <div className="grid lg:grid-cols-3 gap-3.5 sm:gap-5">
-          <div className="lg:col-span-2 surface-card rounded-xl sm:rounded-2xl p-4 sm:p-6">
+          <div className="lg:col-span-2 fc-card-3d surface-card dark:bg-[#10131B]/90 rounded-xl sm:rounded-2xl p-4 sm:p-6">
             <div className="flex items-center justify-between gap-4 mb-3 sm:mb-5">
               <div>
                 <h3 className="text-sm font-semibold text-[var(--fc-text)]">Execution Activity</h3>
@@ -163,7 +175,7 @@ export function OverviewPage() {
             )}
           </div>
 
-          <div className="surface-card rounded-xl sm:rounded-2xl p-4 sm:p-6 flex flex-col justify-between">
+          <div className="fc-card-3d surface-card dark:bg-[#10131B]/90 rounded-xl sm:rounded-2xl p-4 sm:p-6 flex flex-col justify-between">
             <div>
               <h3 className="text-sm font-semibold text-[var(--fc-text)]">Outcome Distribution</h3>
               <p className="text-xs text-[var(--fc-text-muted)] mt-0.5 mb-3 sm:mb-5">
@@ -209,12 +221,12 @@ export function OverviewPage() {
 
         {/* Lower Split: Recent Workflows & Popular Templates */}
         <div className="grid lg:grid-cols-2 gap-3.5 sm:gap-5">
-          <div className="surface-card rounded-xl sm:rounded-2xl p-4 sm:p-6">
+          <div className="fc-card-3d surface-card dark:bg-[#10131B]/90 rounded-xl sm:rounded-2xl p-4 sm:p-6">
             <div className="flex items-center justify-between mb-3 sm:mb-4">
               <h3 className="text-sm font-semibold text-[var(--fc-text)]">
                 {isConnected ? 'Recent Workflows' : 'Local Preview Drafts'}
               </h3>
-              <Link to="/app/workflows" className="text-xs font-medium text-[#7C3AED] dark:text-[#A78BFA] hover:underline p-1">
+              <Link to="/app/workflows" className="text-xs font-medium text-[#EA4B71] dark:text-[#FFB3C7] hover:underline p-1">
                 View all
               </Link>
             </div>
@@ -281,14 +293,14 @@ export function OverviewPage() {
             )}
           </div>
 
-          <div className="surface-card rounded-xl sm:rounded-2xl p-4 sm:p-6">
+          <div className="fc-card-3d surface-card dark:bg-[#10131B]/90 rounded-xl sm:rounded-2xl p-4 sm:p-6">
             <div className="flex items-center justify-between mb-3 sm:mb-4">
               <h3 className="text-sm font-semibold text-[var(--fc-text)]">
                 {isConnected ? 'Recent Executions' : 'Quick-Start Templates'}
               </h3>
               <Link
                 to={isConnected ? '/app/executions' : '/app/templates'}
-                className="text-xs font-medium text-[#7C3AED] dark:text-[#A78BFA] hover:underline p-1"
+                className="text-xs font-medium text-[#EA4B71] dark:text-[#FFB3C7] hover:underline p-1"
               >
                 View all
               </Link>

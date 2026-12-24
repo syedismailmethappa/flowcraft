@@ -105,7 +105,7 @@ export function TemplatesPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search templates..."
-              className="w-full pl-9 pr-3 py-2.5 sm:py-2 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] text-sm text-[var(--fc-text)] focus:outline-none focus:border-[#8B5CF6] min-h-[42px] sm:min-h-0"
+              className="w-full pl-9 pr-3 py-2.5 sm:py-2 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] text-sm text-[var(--fc-text)] focus:outline-none focus:border-[#EA4B71] min-h-[42px] sm:min-h-0"
             />
           </div>
           <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--fc-card)] border border-[var(--fc-border)] overflow-x-auto max-w-full pb-1 sm:pb-1 scrollbar-none">
@@ -116,7 +116,7 @@ export function TemplatesPage() {
                 onClick={() => setCategory(cat)}
                 className={`px-3 py-1.5 sm:py-1 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors min-h-[36px] sm:min-h-0 flex items-center justify-center ${
                   category === cat
-                    ? 'bg-[#8B5CF6]/16 text-[#7C3AED] dark:text-[#C4B5FD]'
+                    ? 'bg-[#EA4B71]/16 text-[#D63B61] dark:text-[#FFB3C7]'
                     : 'text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]'
                 }`}
               >
@@ -130,7 +130,7 @@ export function TemplatesPage() {
           {filtered.map((tpl) => (
             <div
               key={tpl.id}
-              className="surface-card rounded-2xl p-6 flex flex-col justify-between gap-5 hover:border-[#8B5CF6]/45 transition-colors"
+              className="surface-card rounded-2xl p-6 flex flex-col justify-between gap-5 hover:border-[#EA4B71]/45 transition-colors"
             >
               <div>
                 <p className="text-xs text-[var(--fc-text-muted)]">
@@ -161,7 +161,7 @@ export function TemplatesPage() {
                   <button
                     type="button"
                     onClick={() => void handleUseTemplate(tpl)}
-                    className="min-h-[36px] px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 text-xs font-semibold bg-[#8B5CF6]/10 hover:bg-[#8B5CF6]/20 text-[#7C3AED] dark:text-[#C4B5FD] active:scale-[0.98] transition-all"
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 text-xs font-semibold bg-[#EA4B71]/10 hover:bg-[#EA4B71]/20 text-[#D63B61] dark:text-[#FFB3C7] active:scale-[0.98] transition-all"
                   >
                     <span>Use Template</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -227,7 +227,7 @@ export function TemplatesPage() {
                   setParams({});
                   void handleUseTemplate(tpl);
                 }}
-                className="px-4 py-2 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-xs font-medium"
+                className="px-4 py-2 rounded-lg bg-[#EA4B71] hover:bg-[#D63B61] text-white text-xs font-medium"
               >
                 Create Editable Copy
               </button>

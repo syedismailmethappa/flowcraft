@@ -71,7 +71,7 @@ export function ExecutionsPage() {
                 onClick={() => setStatusFilter(st)}
                 className={`px-3 py-1.5 min-h-[36px] rounded-md text-xs font-medium capitalize whitespace-nowrap shrink-0 transition-colors ${
                   statusFilter === st
-                    ? 'bg-[#8B5CF6]/16 text-[#7C3AED] dark:text-[#C4B5FD]'
+                    ? 'bg-[#EA4B71]/16 text-[#D63B61] dark:text-[#FFB3C7]'
                     : 'text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]'
                 }`}
               >
@@ -86,7 +86,7 @@ export function ExecutionsPage() {
             <ServerOff className="w-8 h-8 text-[var(--fc-text-subtle)] mx-auto mb-3" />
             <h3 className="text-base font-semibold text-[var(--fc-text)]">Backend connection required</h3>
             <p className="text-sm text-[var(--fc-text-muted)] mt-1 max-w-md mx-auto">
-              FlowCraft AI never fakes execution logs. Start your local Django backend and sign in to execute workflows and inspect real node outputs.
+              X8N AI never fakes execution logs. Start your local Django backend and sign in to execute workflows and inspect real node outputs.
             </p>
           </div>
         ) : rows.length === 0 ? (
@@ -118,7 +118,7 @@ export function ExecutionsPage() {
                           ? 'bg-[#16A34A]/14 text-[#16A34A] dark:text-[#22C55E]'
                           : ex.status === 'failed'
                             ? 'bg-[#DC2626]/14 text-[#DC2626] dark:text-[#EF4444]'
-                            : 'bg-[#D97706]/14 text-[#D97706] dark:text-[#F59E0B]'
+                            : 'bg-[#D97706]/14 text-[#D97706] dark:text-[#F5A623]'
                       }`}
                     >
                       {ex.status}
@@ -130,7 +130,7 @@ export function ExecutionsPage() {
                   </div>
                   <div className="text-[11px] text-[var(--fc-text-subtle)] font-mono-tabular flex justify-between items-center">
                     <span>{ex.started_at ? new Date(ex.started_at).toLocaleString() : '—'}</span>
-                    <span className="text-[#7C3AED] dark:text-[#A78BFA] text-[11px] font-medium">View details →</span>
+                    <span className="text-[#D63B61] dark:text-[#FFB3C7] text-[11px] font-medium">View details →</span>
                   </div>
                 </div>
               ))}

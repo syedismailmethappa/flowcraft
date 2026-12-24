@@ -27,8 +27,8 @@ export function ToastContainer() {
               : toast.variant === 'error'
                 ? 'text-[#DC2626] dark:text-[#EF4444]'
                 : toast.variant === 'warning'
-                  ? 'text-[#D97706] dark:text-[#F59E0B]'
-                  : 'text-[#2563EB] dark:text-[#3B82F6]';
+                  ? 'text-[#D97706] dark:text-[#F5A623]'
+                  : 'text-[#D63B61] dark:text-[#EA4B71]';
 
           return (
             <motion.div

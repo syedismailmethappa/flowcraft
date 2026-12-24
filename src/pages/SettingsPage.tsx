@@ -95,14 +95,14 @@ export function SettingsPage() {
                 if (urlError) setUrlError(null);
               }}
               placeholder={defaultApiOrigin}
-              className="flex-1 w-full px-3.5 py-2.5 sm:py-2 rounded-xl bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-sm font-mono-tabular min-h-[42px] sm:min-h-0 focus:outline-none focus:border-[#8B5CF6]"
+              className="flex-1 w-full px-3.5 py-2.5 sm:py-2 rounded-xl bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-sm font-mono-tabular min-h-[42px] sm:min-h-0 focus:outline-none focus:border-[#EA4B71]"
             />
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => void handleSaveAndTest()}
                 disabled={checking}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] active:bg-[#6D28D9] text-white text-xs font-semibold min-h-[42px] sm:min-h-0 disabled:opacity-60 shadow-sm"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-[#EA4B71] hover:bg-[#D63B61] active:bg-[#6D28D9] text-white text-xs font-semibold min-h-[42px] sm:min-h-0 disabled:opacity-60 shadow-sm"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
                 <span>Save & Test</span>
@@ -152,7 +152,7 @@ export function SettingsPage() {
                 onClick={() => setTheme(t)}
                 className={`px-4 py-2.5 sm:py-2 rounded-xl text-xs font-medium capitalize border transition-colors min-h-[42px] sm:min-h-0 flex items-center justify-center ${
                   theme === t
-                    ? 'bg-[#8B5CF6]/16 border-[#8B5CF6]/50 text-[#7C3AED] dark:text-[#C4B5FD]'
+                    ? 'bg-[#EA4B71]/16 border-[#EA4B71]/50 text-[#D63B61] dark:text-[#FFB3C7]'
                     : 'border-[var(--fc-border-strong)] text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]'
                 }`}
               >

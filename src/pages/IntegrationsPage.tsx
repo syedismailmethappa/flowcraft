@@ -138,7 +138,7 @@ export function IntegrationsPage() {
               <div key={item.name} className="surface-card rounded-2xl p-6 flex flex-col justify-between gap-5">
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-4">
-                    <Icon className="w-5 h-5 text-[#8B5CF6]" />
+                    <Icon className="w-5 h-5 text-[#EA4B71]" />
                     <span className="text-xs text-[var(--fc-text-subtle)]">
                       {liveStatus ? (liveStatus.configured ? 'Configured' : 'Not configured') : item.category}
                     </span>
@@ -160,7 +160,7 @@ export function IntegrationsPage() {
                   <div className="flex items-center justify-between gap-3 pt-1">
                     <Link
                       to={item.link}
-                      className="inline-flex items-center min-h-[36px] text-xs font-semibold text-[#7C3AED] dark:text-[#A78BFA] hover:underline"
+                      className="inline-flex items-center min-h-[36px] text-xs font-semibold text-[#D63B61] dark:text-[#FFB3C7] hover:underline"
                     >
                       {item.linkLabel} →
                     </Link>

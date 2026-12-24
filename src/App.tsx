@@ -66,7 +66,8 @@ export default function App() {
             <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
             <Route path="/auth/verify-email" element={<VerifyEmailPage />} />
 
-            <Route path="/app" element={<OverviewPage />} />
+            <Route path="/app" element={<WorkflowEditorPage />} />
+            <Route path="/app/overview" element={<OverviewPage />} />
             <Route path="/app/workflows" element={<WorkflowsPage />} />
             <Route path="/app/workflows/new" element={<WorkflowEditorPage />} />
             <Route path="/app/workflows/:id" element={<WorkflowEditorPage />} />

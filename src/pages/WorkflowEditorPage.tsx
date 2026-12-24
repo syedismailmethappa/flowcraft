@@ -15,30 +15,51 @@ import {
 import '@xyflow/react/dist/style.css';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft,
+  Activity,
+  BarChart3,
+  Bell,
+  BookOpen,
+  CalendarClock,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
+  Clock,
   Copy,
   Download,
+  GitBranch,
   Grid3X3,
+  HelpCircle,
+  KeyRound,
+  LayoutGrid,
   Loader2,
-  PanelLeft,
-  PanelRight,
+  LogOut,
+  Moon,
   Play,
+  PlaySquare,
+  Plug,
+  Plus,
   Redo2,
   Save,
   Search,
+  Settings,
   Square,
+  Sun,
   Trash2,
   Undo2,
   Upload,
+  User,
+  Webhook,
+  Workflow,
+  X,
+  Zap,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BackendStatusBanner } from '../components/BackendStatusBanner';
+import { BrandMark } from '../components/BrandMark';
 import { NodeIcon } from '../components/NodeIcon';
 import { CATEGORY_META, getNodeDefinition, NODE_LIBRARY } from '../nodes/registry';
-import { credentialApi, executionApi, extractApiError, integrationApi, workflowApi } from '../services/api';
+import { authApi, credentialApi, executionApi, extractApiError, integrationApi, workflowApi } from '../services/api';
 import { useAppStore } from '../stores/appStore';
 import type {
   NodeCategory,
@@ -64,38 +85,125 @@ const STARTER_NODES: FlowCraftCanvasNode[] = [
   {
     id: 'trigger_1',
     type: 'flowcraftNode',
-    position: { x: 80, y: 180 },
+    position: { x: 40, y: 170 },
     data: {
-      label: 'Manual Trigger',
-      nodeType: 'manual_trigger',
-      config: { sample_payload: '{"name": "Ada", "email": "ada@example.local"}' },
+      label: 'New Customer Order',
+      nodeType: 'webhook_trigger',
+      config: { http_method: 'POST', require_signature: false, mode: 'test' },
     },
   },
   {
-    id: 'set_2',
+    id: 'data_2',
     type: 'flowcraftNode',
-    position: { x: 370, y: 180 },
+    position: { x: 340, y: 170 },
     data: {
-      label: 'Set Fields',
+      label: 'Fetch Order Data',
       nodeType: 'set_fields',
-      config: { fields: '{"greeting": "Welcome to FlowCraft AI"}', keep_input: true },
+      config: {
+        fields: '{"order_id": "ORD-4821", "total": 420, "status": "urgent", "email": "ada@example.local"}',
+        keep_input: true,
+      },
     },
   },
   {
-    id: 'log_3',
+    id: 'http_3',
     type: 'flowcraftNode',
-    position: { x: 660, y: 180 },
+    position: { x: 650, y: 20 },
     data: {
-      label: 'Log Output',
+      label: 'Save Order Record',
+      nodeType: 'save_record',
+      config: { collection: 'orders', record: '{"order_id": "{{nodes.data_2.output.order_id}}"}' },
+    },
+  },
+  {
+    id: 'ai_4',
+    type: 'flowcraftNode',
+    position: { x: 650, y: 170 },
+    data: {
+      label: 'Parse Support Intent',
+      nodeType: 'gemini_ai',
+      config: {
+        model: '',
+        prompt: 'Classify the customer order message and extract urgency, intent, and a brief summary.',
+        max_tokens: 180,
+      },
+    },
+  },
+  {
+    id: 'logic_5',
+    type: 'flowcraftNode',
+    position: { x: 650, y: 330 },
+    data: {
+      label: 'High Value?',
+      nodeType: 'if_else',
+      config: {
+        left: '{{nodes.data_2.output.status}}',
+        operator: 'equals',
+        right: 'urgent',
+      },
+    },
+  },
+  {
+    id: 'email_6',
+    type: 'flowcraftNode',
+    position: { x: 460, y: 490 },
+    data: {
+      label: 'Escalate to VIP Team',
+      nodeType: 'console_email',
+      config: {
+        to: 'vip-team@example.local',
+        subject: 'High priority order {{nodes.data_2.output.order_id}}',
+        body: '{{nodes.ai_4.output.text}}',
+      },
+    },
+  },
+  {
+    id: 'ai_7',
+    type: 'flowcraftNode',
+    position: { x: 800, y: 490 },
+    data: {
+      label: 'Draft Standard Reply',
+      nodeType: 'text_generator',
+      config: {
+        model: '',
+        instructions: 'Draft a polite order confirmation reply for {{nodes.data_2.output.order_id}}.',
+      },
+    },
+  },
+  {
+    id: 'log_8',
+    type: 'flowcraftNode',
+    position: { x: 960, y: 170 },
+    data: {
+      label: 'Mark Fulfilled',
       nodeType: 'log_output',
-      config: { label: 'result', message: '{{nodes.set_2.output}}' },
+      config: { label: 'order_summary', message: '{{nodes.ai_4.output.text}}' },
     },
   },
 ];
 
 const STARTER_EDGES: Edge[] = [
-  { id: 'e-trigger_1-set_2', source: 'trigger_1', target: 'set_2', type: 'smoothstep', animated: true },
-  { id: 'e-set_2-log_3', source: 'set_2', target: 'log_3', type: 'smoothstep', animated: true },
+  { id: 'e-1-2', source: 'trigger_1', target: 'data_2', type: 'smoothstep', animated: true },
+  { id: 'e-2-3', source: 'data_2', target: 'http_3', type: 'smoothstep', animated: true },
+  { id: 'e-2-4', source: 'data_2', target: 'ai_4', type: 'smoothstep', animated: true },
+  { id: 'e-4-5', source: 'ai_4', target: 'logic_5', type: 'smoothstep', animated: true },
+  { id: 'e-4-8', source: 'ai_4', target: 'log_8', type: 'smoothstep', animated: true },
+  { id: 'e-5-6', source: 'logic_5', sourceHandle: 'true', target: 'email_6', label: 'Yes', type: 'smoothstep', animated: true },
+  { id: 'e-5-7', source: 'logic_5', sourceHandle: 'false', target: 'ai_7', label: 'No', type: 'smoothstep', animated: true },
+];
+
+const FLOATING_CATEGORIES: Array<{
+  id: 'all' | NodeCategory;
+  label: string;
+  color: string;
+  bg: string;
+  icon: typeof Zap;
+}> = [
+  { id: 'trigger', label: 'Triggers', color: '#F5A623', bg: 'rgba(245,166,35,0.18)', icon: Zap },
+  { id: 'communication', label: 'Actions', color: '#10B981', bg: 'rgba(16,185,129,0.18)', icon: Play },
+  { id: 'logic', label: 'Logic', color: '#FFB3C7', bg: 'rgba(255,179,199,0.18)', icon: GitBranch },
+  { id: 'ai', label: 'Gemini AI', color: '#EA4B71', bg: 'rgba(234,75,113,0.2)', icon: Workflow },
+  { id: 'data', label: 'Data & HTTP', color: '#F5A623', bg: 'rgba(245,166,35,0.18)', icon: Grid3X3 },
 ];
 
 function EditorInner() {
@@ -107,9 +215,14 @@ function EditorInner() {
 
   const health = useAppStore((s) => s.backendHealth);
   const accessToken = useAppStore((s) => s.accessToken);
+  const refreshToken = useAppStore((s) => s.refreshToken);
+  const user = useAppStore((s) => s.user);
+  const clearSession = useAppStore((s) => s.clearSession);
+  const theme = useAppStore((s) => s.theme);
+  const toggleTheme = useAppStore((s) => s.toggleTheme);
+  const setCommandOpen = useAppStore((s) => s.setCommandOpen);
   const localDrafts = useAppStore((s) => s.localDrafts);
   const saveLocalDraft = useAppStore((s) => s.saveLocalDraft);
-  const recentNodeTypes = useAppStore((s) => s.recentNodeTypes);
   const pushRecentNodeType = useAppStore((s) => s.pushRecentNodeType);
   const pushToast = useAppStore((s) => s.pushToast);
 
@@ -118,9 +231,9 @@ function EditorInner() {
   const isNew = !id || id === 'new';
 
   const [workflowId, setWorkflowId] = useState<string>(isNew ? `local-${Date.now()}` : id!);
-  const [name, setName] = useState('Untitled Workflow');
+  const [name, setName] = useState('Order Processing & Support');
   const [description, setDescription] = useState('');
-  const [status, setStatus] = useState<'active' | 'inactive' | 'archived'>('inactive');
+  const [status, setStatus] = useState<'active' | 'inactive' | 'archived'>('active');
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
@@ -131,18 +244,29 @@ function EditorInner() {
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowCraftCanvasNode>(STARTER_NODES);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(STARTER_EDGES);
 
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>('trigger_1');
-  const [leftOpen, setLeftOpen] = useState(true);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>('ai_4');
+  const [nodeMenuOpen, setNodeMenuOpen] = useState<boolean>(true);
+  const [activeCategory, setActiveCategory] = useState<NodeCategory | 'data_http' | null>(null);
   const [rightOpen, setRightOpen] = useState(true);
+  const [statusExpanded, setStatusExpanded] = useState(true);
   const [bottomOpen, setBottomOpen] = useState(false);
   const [snapToGrid, setSnapToGrid] = useState(true);
   const [libSearch, setLibSearch] = useState('');
-  const [libCategory, setLibCategory] = useState<'all' | NodeCategory>('all');
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [clipboardNode, setClipboardNode] = useState<FlowCraftCanvasNode | null>(null);
 
   // Undo / redo history stacks
   const [past, setPast] = useState<Array<{ nodes: FlowCraftCanvasNode[]; edges: Edge[] }>>([]);
   const [future, setFuture] = useState<Array<{ nodes: FlowCraftCanvasNode[]; edges: Edge[] }>>([]);
+
+  // Close floating node menu automatically on mobile initial load so canvas stays clear
+  useEffect(() => {
+    if (window.innerWidth < 768) {
+      setNodeMenuOpen(false);
+      setRightOpen(false);
+    }
+  }, []);
 
   const credentialsQuery = useQuery({
     queryKey: ['credentials'],
@@ -186,11 +310,12 @@ function EditorInner() {
   useEffect(() => {
     if (isNew) {
       setWorkflowId(`local-${Date.now()}`);
-      setName('Untitled Workflow');
+      setName('Order Processing & Support');
       setDescription('');
-      setStatus('inactive');
+      setStatus('active');
       setNodes(STARTER_NODES);
       setEdges(STARTER_EDGES);
+      setSelectedNodeId('ai_4');
       setDirty(false);
       return;
     }
@@ -267,13 +392,6 @@ function EditorInner() {
         }))
       );
       setDirty(changedCount > 0);
-      if (changedCount > 0) {
-        pushToast({
-          title: 'Normalized Gemini model ID',
-          description: `Converted ${changedCount} legacy model label(s) to valid model ID(s).`,
-          variant: 'info',
-        });
-      }
     }
   }, [id, isNew, isConnected]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -312,7 +430,14 @@ function EditorInner() {
             ...connection,
             type: 'smoothstep',
             animated: true,
-            label: connection.sourceHandle && connection.sourceHandle !== 'default' ? connection.sourceHandle : undefined,
+            label:
+              connection.sourceHandle === 'true'
+                ? 'Yes'
+                : connection.sourceHandle === 'false'
+                  ? 'No'
+                  : connection.sourceHandle && connection.sourceHandle !== 'default'
+                    ? connection.sourceHandle
+                    : undefined,
           },
           eds
         )
@@ -329,7 +454,7 @@ function EditorInner() {
         if (p.defaultValue !== undefined) defaults[p.key] = p.defaultValue;
       }
       const newId = `${nodeType}_${Date.now().toString(36).slice(-4)}`;
-      const position = pos ?? { x: 240 + nodes.length * 35, y: 140 + (nodes.length % 4) * 55 };
+      const position = pos ?? { x: 280 + (nodes.length % 5) * 60, y: 140 + (nodes.length % 4) * 55 };
       const newNode: FlowCraftCanvasNode = {
         id: newId,
         type: 'flowcraftNode',
@@ -340,6 +465,8 @@ function EditorInner() {
       setNodes((nds) => [...nds, newNode]);
       setSelectedNodeId(newId);
       setRightOpen(true);
+      setActiveCategory(null);
+      if (window.innerWidth < 768) setNodeMenuOpen(false);
       pushRecentNodeType(nodeType);
     },
     [nodes.length, pushHistory, setNodes, pushRecentNodeType]
@@ -434,8 +561,8 @@ function EditorInner() {
         saveLocalDraft(record);
         setDirty(false);
         pushToast({
-          title: 'Saved as local preview draft',
-          description: 'Stored in your browser. Connect Django to persist in PostgreSQL/SQLite.',
+          title: 'Saved locally',
+          description: 'Stored in browser. Connect Django to persist remotely.',
           variant: 'info',
         });
         if (isNew) {
@@ -452,7 +579,7 @@ function EditorInner() {
     }
   }, [serializeGraph, isConnected, isNew, workflowId, name, description, status, pushToast, navigate, saveLocalDraft]);
 
-  // Autosave debounce (only for already-saved workflows)
+  // Autosave debounce for already-saved workflows
   useEffect(() => {
     if (!dirty || isNew) return;
     const t = window.setTimeout(() => {
@@ -533,7 +660,7 @@ function EditorInner() {
     [setNodes]
   );
 
-  // Automatically poll active (pending / running) executions and stop on terminal state or unmount
+  // Poll active executions
   const activeExecutionId = activeExecution?.id ?? null;
   const activeExecutionStatus = activeExecution?.status ?? null;
   useEffect(() => {
@@ -626,21 +753,12 @@ function EditorInner() {
       applyExecutionSnapshot(execution);
       if (execution.status === 'pending' || execution.status === 'running') {
         keepPolling = true;
-        pushToast({
-          title: 'Execution queued',
-          description: 'Tracking live progress automatically...',
-          variant: 'info',
-        });
+        pushToast({ title: 'Execution queued', description: 'Tracking live progress...', variant: 'info' });
       } else {
         pushToast({
           title: `Execution ${execution.status}`,
           description: execution.error_summary ?? `Completed in ${execution.duration_ms ?? 0} ms`,
-          variant:
-            execution.status === 'completed'
-              ? 'success'
-              : execution.status === 'cancelled'
-                ? 'info'
-                : 'error',
+          variant: execution.status === 'completed' ? 'success' : execution.status === 'cancelled' ? 'info' : 'error',
         });
       }
     } catch (err) {
@@ -748,6 +866,20 @@ function EditorInner() {
     }
   };
 
+  const handleLogout = async () => {
+    setProfileOpen(false);
+    try {
+      if (health.status === 'ok' && refreshToken) {
+        await authApi.logout(refreshToken);
+      }
+    } catch {
+      // ignore logout error
+    }
+    clearSession();
+    pushToast({ title: 'Signed out', variant: 'info' });
+    navigate('/');
+  };
+
   const selectedNode = nodes.find((n) => n.id === selectedNodeId) ?? null;
   const selectedDef = selectedNode ? getNodeDefinition(selectedNode.data.nodeType) : null;
 
@@ -770,14 +902,19 @@ function EditorInner() {
     });
   };
 
-  const filteredLibrary = useMemo(() => {
+  const flyoutNodes = useMemo(() => {
     const q = libSearch.trim().toLowerCase();
-    return NODE_LIBRARY.filter((n) => {
-      const catOk = libCategory === 'all' || n.category === libCategory;
-      const qOk = !q || n.name.toLowerCase().includes(q) || n.description.toLowerCase().includes(q);
-      return catOk && qOk;
-    });
-  }, [libSearch, libCategory]);
+    if (q) {
+      return NODE_LIBRARY.filter(
+        (n) => n.name.toLowerCase().includes(q) || n.description.toLowerCase().includes(q)
+      );
+    }
+    if (!activeCategory) return [];
+    if (activeCategory === 'data_http') {
+      return NODE_LIBRARY.filter((n) => ['data', 'http', 'utility'].includes(n.category));
+    }
+    return NODE_LIBRARY.filter((n) => n.category === activeCategory);
+  }, [activeCategory, libSearch]);
 
   const upstreamSuggestions = useMemo(
     () =>
@@ -789,87 +926,121 @@ function EditorInner() {
     [nodes, selectedNodeId]
   );
 
+  const selectedNodeAccent = useMemo(() => {
+    if (!selectedDef) return '#EA4B71';
+    const map: Record<NodeCategory, string> = {
+      trigger: '#F5A623',
+      ai: '#EA4B71',
+      logic: '#FFB3C7',
+      data: '#FFB3C7',
+      communication: '#10B981',
+      http: '#10B981',
+      utility: '#10B981',
+    };
+    return map[selectedDef.category] ?? selectedDef.color;
+  }, [selectedDef]);
+
+  const userInitials = useMemo(() => {
+    if (!user) return 'X8';
+    const src = (user.full_name || user.email || 'X8').trim();
+    const parts = src.split(/\s+/);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return src.slice(0, 2).toUpperCase();
+  }, [user]);
+
+  const selectedNodeExecution = useMemo(() => {
+    if (!activeExecution || !selectedNodeId) return null;
+    return activeExecution.node_executions?.find((r) => r.node_id === selectedNodeId) ?? null;
+  }, [activeExecution, selectedNodeId]);
+
+  const displayOutputText = useMemo(() => {
+    if (selectedNodeExecution?.output_data) {
+      return JSON.stringify(selectedNodeExecution.output_data, null, 2);
+    }
+    if (nodeTestOutput) {
+      return JSON.stringify(nodeTestOutput, null, 2);
+    }
+    if (!selectedNode) return '';
+    return 'Connect backend and run or test this node to inspect live JSON output.';
+  }, [selectedNodeExecution, nodeTestOutput, selectedNode]);
+
   return (
-    <div className="h-screen flex flex-col surface-base overflow-hidden">
+    <div className="h-screen flex flex-col bg-[#0B0D12] text-slate-100 overflow-hidden dark:bg-[#0B0D12]">
       <BackendStatusBanner compact={false} />
 
-      {/* Editor Top Toolbar */}
-      <header className="h-14 px-3 border-b border-[var(--fc-border)] bg-[var(--fc-sidebar)] flex items-center justify-between gap-3 shrink-0 overflow-x-auto">
-        <div className="flex items-center gap-2 min-w-0 shrink-0">
-          <Link
-            to="/app/workflows"
-            className="p-2 rounded-lg text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)]"
-            title="Back to workflows"
-          >
-            <ArrowLeft className="w-4 h-4" />
+      {/* Top Studio Header — Exact match to reference screenshot */}
+      <header className="h-14 px-3 sm:px-5 border-b border-white/[0.08] bg-[#11141B]/95 backdrop-blur-xl flex items-center justify-between gap-3 shrink-0 z-30">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <Link to="/app" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+            <BrandMark className="w-6 h-6" />
+            <span className="text-sm font-semibold tracking-tight text-white hidden sm:inline">
+              X8N AI
+            </span>
           </Link>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              setDirty(true);
-            }}
-            aria-label="Workflow name"
-            className="bg-transparent text-sm font-semibold text-[var(--fc-text)] px-2 py-1 rounded-md hover:bg-[var(--fc-elevated)] focus:bg-[var(--fc-bg)] focus:outline-none border border-transparent focus:border-[#8B5CF6] w-[160px] sm:w-[220px]"
-          />
-          {dirty && <span className="text-[11px] text-[#F59E0B] whitespace-nowrap">Unsaved</span>}
+          <span className="hidden sm:inline text-white/15">|</span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-xs text-slate-400 hidden md:inline shrink-0">Workflow:</span>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setDirty(true);
+              }}
+              aria-label="Workflow name"
+              className="bg-transparent text-xs sm:text-[13px] font-medium text-slate-100 px-1.5 py-1 rounded-md hover:bg-white/[0.05] focus:bg-[#090B10] focus:outline-none border border-transparent focus:border-[#EA4B71] w-[140px] sm:w-[215px] truncate"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setStatus((s) => (s === 'active' ? 'inactive' : 'active'));
+                setDirty(true);
+              }}
+              className={`text-[11px] font-medium whitespace-nowrap shrink-0 px-1.5 py-0.5 rounded transition-colors ${
+                status === 'active'
+                  ? 'text-emerald-400 hover:bg-emerald-500/10'
+                  : 'text-slate-400 hover:bg-white/[0.06]'
+              }`}
+              title="Toggle Active / Inactive status"
+            >
+              ({status === 'active' ? 'Active' : 'Inactive'})
+            </button>
+            {dirty && (
+              <span className="hidden lg:inline text-[10px] text-amber-400 whitespace-nowrap">
+                · Unsaved
+              </span>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button type="button" onClick={handleUndo} disabled={past.length === 0} className="p-2 rounded-lg text-[var(--fc-text-muted)] hover:bg-[var(--fc-elevated)] disabled:opacity-35" title="Undo (Ctrl+Z)">
-            <Undo2 className="w-4 h-4" />
-          </button>
-          <button type="button" onClick={handleRedo} disabled={future.length === 0} className="p-2 rounded-lg text-[var(--fc-text-muted)] hover:bg-[var(--fc-elevated)] disabled:opacity-35" title="Redo (Ctrl+Shift+Z)">
-            <Redo2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setSnapToGrid((v) => !v)}
-            className={`p-2 rounded-lg transition-colors ${snapToGrid ? 'text-[#8B5CF6] bg-[#8B5CF6]/12' : 'text-[var(--fc-text-muted)] hover:bg-[var(--fc-elevated)]'}`}
-            title="Snap to grid"
-          >
-            <Grid3X3 className="w-4 h-4" />
-          </button>
-
-          <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleImport(f); e.target.value = ''; }} />
-          <button type="button" onClick={() => fileRef.current?.click()} className="p-2 rounded-lg text-[var(--fc-text-muted)] hover:bg-[var(--fc-elevated)]" title="Import JSON">
-            <Upload className="w-4 h-4" />
-          </button>
-          <button type="button" onClick={handleExport} className="p-2 rounded-lg text-[var(--fc-text-muted)] hover:bg-[var(--fc-elevated)]" title="Export JSON">
-            <Download className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setStatus((s) => (s === 'active' ? 'inactive' : 'active'));
-              setDirty(true);
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void handleImport(f);
+              e.target.value = '';
             }}
-            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
-              status === 'active'
-                ? 'border-[#22C55E]/40 text-[#16A34A] dark:text-[#22C55E] bg-[#22C55E]/10'
-                : 'border-[var(--fc-border-strong)] text-[var(--fc-text-muted)]'
-            }`}
-          >
-            {status === 'active' ? 'Active' : 'Inactive'}
-          </button>
+          />
 
           <button
             type="button"
             onClick={() => void handleSave()}
             disabled={saving}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--fc-border-strong)] bg-[var(--fc-card)] hover:bg-[var(--fc-elevated)] text-xs font-medium whitespace-nowrap shrink-0"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-xs font-medium text-slate-200 transition-colors whitespace-nowrap"
           >
             <Save className="w-3.5 h-3.5" />
-            <span>{saving ? 'Saving' : isConnected ? 'Save' : 'Save Draft'}</span>
+            <span>{saving ? 'Saving' : 'Save'}</span>
           </button>
 
           {running ? (
             <button
               type="button"
               onClick={() => void handleStop()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#EF4444] text-white text-xs font-medium whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-colors whitespace-nowrap"
             >
               <Square className="w-3.5 h-3.5" />
               <span>Stop</span>
@@ -878,118 +1049,384 @@ function EditorInner() {
             <button
               type="button"
               onClick={() => void handleRun()}
-              title={isConnected ? 'Execute workflow via Django engine' : 'Connect Django backend to run workflows'}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
                 isConnected
-                  ? 'bg-[#8B5CF6] hover:bg-[#7C3AED] text-white'
-                  : 'bg-[var(--fc-elevated)] text-[var(--fc-text-muted)] border border-[var(--fc-border-strong)]'
+                  ? 'bg-[#EA4B71] hover:bg-[#D63B61] text-white shadow-[0_0_20px_-4px_rgba(234,75,113,0.72)]'
+                  : 'border border-white/12 bg-white/[0.04] hover:bg-white/[0.09] text-slate-200'
               }`}
+              title={isConnected ? 'Run workflow via Django backend' : 'Connect Django backend to run'}
             >
               <Play className="w-3.5 h-3.5" />
-              <span>{isConnected ? 'Run Workflow' : 'Run (Offline)'}</span>
+              <span className="hidden xs:inline">{isConnected ? 'Run' : 'Run'}</span>
             </button>
           )}
 
-          <button type="button" onClick={() => setLeftOpen((v) => !v)} className="p-2 rounded-lg text-[var(--fc-text-muted)] hover:bg-[var(--fc-elevated)]" title="Toggle node library">
-            <PanelLeft className="w-4 h-4" />
+          <button
+            type="button"
+            onClick={() => setCommandOpen(true)}
+            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+            title="Search & commands (⌘K)"
+            aria-label="Search commands"
+          >
+            <Search className="w-4 h-4" />
           </button>
-          <button type="button" onClick={() => setRightOpen((v) => !v)} className="p-2 rounded-lg text-[var(--fc-text-muted)] hover:bg-[var(--fc-elevated)]" title="Toggle inspector">
-            <PanelRight className="w-4 h-4" />
-          </button>
+
+          <Link
+            to="/app/overview"
+            className="hidden sm:flex p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+            title="Analytics Overview"
+            aria-label="Analytics Overview"
+          >
+            <BarChart3 className="w-4 h-4" />
+          </Link>
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setNotifOpen((v) => !v);
+                setProfileOpen(false);
+              }}
+              className="relative p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+              aria-label="Notifications"
+            >
+              <Bell className="w-4 h-4" />
+              {activeExecution?.status === 'failed' && (
+                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-rose-500" />
+              )}
+            </button>
+            {notifOpen && (
+              <div className="absolute right-0 mt-2 w-72 rounded-xl border border-white/12 bg-[#141821]/95 backdrop-blur-xl shadow-2xl p-4 z-50 text-xs">
+                <p className="font-semibold text-white">Notifications</p>
+                <p className="text-slate-400 mt-2 leading-relaxed">
+                  {activeExecution
+                    ? `Latest execution ${activeExecution.status} (${activeExecution.duration_ms ?? 0} ms).`
+                    : isConnected
+                      ? 'No unread notifications in your workspace.'
+                      : 'Connect the Django backend for live execution alerts.'}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setProfileOpen((v) => !v);
+                setNotifOpen(false);
+              }}
+              className="flex items-center gap-1.5 pl-1 pr-1.5 py-1 rounded-full hover:bg-white/[0.06] transition-colors"
+              aria-label="Account and workspace menu"
+            >
+              <span className="w-7 h-7 rounded-full bg-gradient-to-br from-slate-600 to-slate-800 border border-white/20 flex items-center justify-center text-[11px] font-semibold text-white">
+                {userInitials}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
+            </button>
+
+            {profileOpen && (
+              <div className="absolute right-0 mt-2 w-60 rounded-xl border border-white/12 bg-[#141821]/96 backdrop-blur-xl shadow-2xl p-1.5 z-50 text-xs">
+                <div className="px-3 py-2 border-b border-white/[0.08] mb-1">
+                  <p className="font-semibold text-white truncate">
+                    {user ? user.full_name || 'X8N Member' : 'Local Studio Preview'}
+                  </p>
+                  <p className="text-[11px] text-slate-400 truncate">
+                    {user ? user.email : 'Django offline'}
+                  </p>
+                </div>
+
+                {[
+                  { to: '/app/overview', label: 'Analytics Overview', icon: BarChart3 },
+                  { to: '/app/workflows', label: 'All Workflows', icon: Workflow },
+                  { to: '/app/templates', label: 'Templates', icon: LayoutGrid },
+                  { to: '/app/executions', label: 'Execution Logs', icon: PlaySquare },
+                  { to: '/app/integrations', label: 'Integrations', icon: Plug },
+                  { to: '/app/credentials', label: 'Credentials Vault', icon: KeyRound },
+                  { to: '/app/webhooks', label: 'Webhooks', icon: Webhook },
+                  { to: '/app/schedules', label: 'Schedules', icon: CalendarClock },
+                  { to: '/app/activity', label: 'Activity Audit', icon: Activity },
+                  { to: '/app/settings', label: 'Settings', icon: Settings },
+                  { to: '/app/docs', label: 'Documentation', icon: BookOpen },
+                ].map(({ to, label, icon: Icon }) => (
+                  <Link
+                    key={to}
+                    to={to}
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/[0.07]"
+                  >
+                    <Icon className="w-3.5 h-3.5 text-slate-400" />
+                    <span>{label}</span>
+                  </Link>
+                ))}
+
+                <div className="my-1 border-t border-white/[0.08]" />
+
+                <div className="flex items-center gap-1 px-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fileRef.current?.click();
+                      setProfileOpen(false);
+                    }}
+                    className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-slate-300 hover:bg-white/[0.07]"
+                  >
+                    <Upload className="w-3 h-3" /> Import
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleExport();
+                      setProfileOpen(false);
+                    }}
+                    className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-slate-300 hover:bg-white/[0.07]"
+                  >
+                    <Download className="w-3 h-3" /> Export
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/[0.07]"
+                >
+                  {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-slate-400" /> : <Moon className="w-3.5 h-3.5 text-slate-400" />}
+                  <span>Switch to {theme === 'dark' ? 'Light' : 'Dark'}</span>
+                </button>
+
+                {user ? (
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-rose-400 hover:bg-rose-500/10"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Sign Out</span>
+                  </button>
+                ) : (
+                  <Link
+                    to="/auth/sign-in"
+                    onClick={() => setProfileOpen(false)}
+                    className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-[#FFB3C7] hover:bg-[#EA4B71]/15"
+                  >
+                    <User className="w-3.5 h-3.5" />
+                    <span>Sign In</span>
+                  </Link>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
-      {/* Main 3-Panel Editor Workspace */}
+      {/* Main Studio Body: Slim Left Rail + Full Canvas + Floating Right Properties */}
       <div className="flex-1 flex min-h-0 relative">
-        {/* Left Node Library */}
-        {leftOpen && (
-          <aside className="w-[260px] max-w-[78vw] border-r border-[var(--fc-border)] bg-[var(--fc-sidebar)] flex flex-col shrink-0 z-20 absolute md:static inset-y-0 left-0 shadow-2xl md:shadow-none">
-            <div className="p-3 border-b border-[var(--fc-border)] space-y-2.5">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[var(--fc-text-subtle)] absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={libSearch}
-                  onChange={(e) => setLibSearch(e.target.value)}
-                  placeholder="Search 34 nodes..."
-                  className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border)] text-xs focus:outline-none focus:border-[#8B5CF6]"
-                />
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {(['all', 'trigger', 'ai', 'logic', 'data', 'communication', 'http', 'utility'] as const).map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setLibCategory(cat)}
-                    className={`px-2 py-0.5 rounded text-[11px] capitalize transition-colors ${
-                      libCategory === cat
-                        ? 'bg-[#8B5CF6]/18 text-[#7C3AED] dark:text-[#C4B5FD] font-medium'
-                        : 'text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-            </div>
+        {/* Slim Far-Left Icon Rail matching screenshot */}
+        <aside className="hidden md:flex w-12 border-r border-white/[0.06] bg-[#0E1117] flex-col items-center justify-between py-3 shrink-0 z-20">
+          <div className="flex flex-col items-center gap-1.5">
+            <Link
+              to="/app/overview"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/[0.08] transition-colors"
+              title="Analytics Overview"
+            >
+              <BarChart3 className="w-4 h-4" />
+            </Link>
+            <Link
+              to="/app/workflows"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/[0.08] transition-colors"
+              title="All Workflows"
+            >
+              <Workflow className="w-4 h-4" />
+            </Link>
+            <Link
+              to="/app/templates"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/[0.08] transition-colors"
+              title="Templates"
+            >
+              <LayoutGrid className="w-4 h-4" />
+            </Link>
+            <Link
+              to="/app/executions"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/[0.08] transition-colors"
+              title="Executions"
+            >
+              <PlaySquare className="w-4 h-4" />
+            </Link>
+            <Link
+              to="/app/credentials"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/[0.08] transition-colors"
+              title="Credentials Vault"
+            >
+              <KeyRound className="w-4 h-4" />
+            </Link>
+          </div>
 
-            <div className="flex-1 overflow-y-auto p-2.5 space-y-4">
-              {!libSearch && libCategory === 'all' && recentNodeTypes.length > 0 && (
-                <div>
-                  <p className="text-[11px] font-medium text-[var(--fc-text-subtle)] px-1.5 mb-1.5">Recently Used</p>
-                  <div className="flex flex-wrap gap-1.5 px-1">
-                    {recentNodeTypes.map((rt) => {
-                      const d = getNodeDefinition(rt);
-                      return (
-                        <button
-                          key={rt}
-                          type="button"
-                          onClick={() => addNodeByType(rt)}
-                          className="text-[11px] px-2 py-1 rounded-md border border-[var(--fc-border)] bg-[var(--fc-card)] hover:border-[#8B5CF6]/50 text-[var(--fc-text)]"
-                        >
-                          {d.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+          <div className="flex flex-col items-center gap-1.5">
+            <Link
+              to="/app/docs"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-white hover:bg-white/[0.08] transition-colors"
+              title="Documentation"
+            >
+              <BookOpen className="w-4 h-4" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setSnapToGrid((v) => !v)}
+              className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                snapToGrid ? 'text-[#FFB3C7] bg-[#EA4B71]/18' : 'text-slate-500 hover:text-white hover:bg-white/[0.08]'
+              }`}
+              title="Toggle snap to grid"
+            >
+              <Grid3X3 className="w-4 h-4" />
+            </button>
+            <Link
+              to="/app/settings"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-white hover:bg-white/[0.08] transition-colors"
+              title="Settings"
+            >
+              <Settings className="w-4 h-4" />
+            </Link>
+            <Link
+              to="/app/docs"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-white hover:bg-white/[0.08] transition-colors"
+              title="Help"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </Link>
+          </div>
+        </aside>
 
-              <div className="space-y-1">
-                {filteredLibrary.map((item) => (
-                  <button
-                    key={item.type}
-                    type="button"
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData('application/flowcraft-node', item.type);
-                      e.dataTransfer.effectAllowed = 'move';
-                    }}
-                    onClick={() => addNodeByType(item.type)}
-                    className="w-full text-left flex items-start gap-2.5 p-2 rounded-lg hover:bg-[var(--fc-elevated)] transition-colors cursor-grab active:cursor-grabbing"
-                  >
-                    <span
-                      className="w-7 h-7 rounded-md flex items-center justify-center shrink-0 mt-0.5"
-                      style={{ backgroundColor: `${item.color}1F`, color: item.color }}
-                    >
-                      <NodeIcon name={item.icon} className="w-3.5 h-3.5" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-[var(--fc-text)] truncate">{item.name}</p>
-                      <p className="text-[11px] text-[var(--fc-text-muted)] truncate">{CATEGORY_META[item.category].label}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </aside>
-        )}
-
-        {/* Center Canvas + Bottom Drawer */}
+        {/* Center Full-Bleed Architectural Canvas */}
         <div className="flex-1 flex flex-col min-w-0 relative">
+          {/* Floating + New Node Toolbar & Glass Popover Menu (Matches Screenshot!) */}
+          <div className="absolute top-4 left-4 z-20 flex flex-col gap-2.5 max-w-[calc(100vw-2rem)]">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setNodeMenuOpen((v) => !v);
+                  if (nodeMenuOpen) setActiveCategory(null);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EA4B71] hover:bg-[#D63B61] text-white text-xs font-semibold shadow-[0_0_24px_-4px_rgba(234,75,113,0.72)] transition-all whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Node</span>
+              </button>
+
+              <div className="flex items-center rounded-lg border border-white/10 bg-[#141821]/90 backdrop-blur-md overflow-hidden shadow-lg">
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={past.length === 0}
+                  className="p-2 text-slate-300 hover:text-white hover:bg-white/[0.08] disabled:opacity-30 border-r border-white/10 transition-colors"
+                  title="Undo (Ctrl+Z)"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRedo}
+                  disabled={future.length === 0}
+                  className="p-2 text-slate-300 hover:text-white hover:bg-white/[0.08] disabled:opacity-30 transition-colors"
+                  title="Redo (Ctrl+Shift+Z)"
+                >
+                  <Redo2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Floating Translucent Glass Category Menu */}
+            {nodeMenuOpen && (
+              <div className="flex items-start gap-2">
+                <div className="w-[172px] rounded-2xl border border-white/12 bg-[#141720]/90 backdrop-blur-2xl shadow-[0_24px_60px_-14px_rgba(0,0,0,0.85)] p-1.5 space-y-1">
+                  <div className="px-1.5 pb-1">
+                    <div className="relative">
+                      <Search className="w-3 h-3 text-slate-500 absolute left-2 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={libSearch}
+                        onChange={(e) => setLibSearch(e.target.value)}
+                        placeholder="Find node..."
+                        className="w-full pl-6 pr-2 py-1 rounded-md bg-[#090B10] border border-white/[0.08] text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-[#EA4B71]"
+                      />
+                    </div>
+                  </div>
+
+                  {FLOATING_CATEGORIES.map((cat) => {
+                    const Icon = cat.icon;
+                    const mappedCat = cat.id === 'data' ? 'data_http' : (cat.id as NodeCategory);
+                    const isActive = activeCategory === mappedCat && !libSearch;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => {
+                          setLibSearch('');
+                          setActiveCategory(isActive ? null : mappedCat);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-2 py-2 rounded-xl text-xs transition-colors ${
+                          isActive
+                            ? 'bg-white/[0.1] text-white'
+                            : 'text-slate-200 hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0"
+                            style={{ backgroundColor: cat.bg, color: cat.color }}
+                          >
+                            <Icon className="w-3.5 h-3.5" />
+                          </span>
+                          <span className="font-medium truncate">{cat.label}</span>
+                        </div>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Flyout sub-menu listing real draggable/clickable X8N nodes */}
+                {(activeCategory || libSearch.trim()) && (
+                  <div className="w-[230px] max-h-[380px] overflow-y-auto rounded-2xl border border-white/12 bg-[#141720]/94 backdrop-blur-2xl shadow-[0_24px_60px_-14px_rgba(0,0,0,0.85)] p-1.5 space-y-0.5">
+                    {flyoutNodes.length === 0 ? (
+                      <p className="text-[11px] text-slate-500 px-2.5 py-3">No matching nodes.</p>
+                    ) : (
+                      flyoutNodes.map((item) => (
+                        <button
+                          key={item.type}
+                          type="button"
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData('application/flowcraft-node', item.type);
+                            e.dataTransfer.effectAllowed = 'move';
+                          }}
+                          onClick={() => addNodeByType(item.type)}
+                          className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-white/[0.08] transition-colors cursor-grab active:cursor-grabbing"
+                        >
+                          <span
+                            className="w-6 h-6 rounded-md flex items-center justify-center shrink-0"
+                            style={{ backgroundColor: `${item.color}22`, color: item.color }}
+                          >
+                            <NodeIcon name={item.icon} className="w-3.5 h-3.5" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-white truncate">{item.name}</p>
+                            <p className="text-[10px] text-slate-400 truncate">
+                              {CATEGORY_META[item.category].label}
+                            </p>
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           <div
             ref={wrapperRef}
-            className="flex-1 min-h-0"
+            className="flex-1 min-h-0 fc-canvas-grid"
             onDrop={handleDrop}
             onDragOver={(e) => e.preventDefault()}
           >
@@ -1004,95 +1441,101 @@ function EditorInner() {
                 setSelectedNodeId(node.id);
                 setRightOpen(true);
               }}
-              onPaneClick={() => setSelectedNodeId(null)}
+              onPaneClick={() => {
+                setSelectedNodeId(null);
+                setActiveCategory(null);
+              }}
               snapToGrid={snapToGrid}
               snapGrid={[16, 16]}
               fitView
+              fitViewOptions={{ padding: 0.22 }}
               deleteKeyCode={['Backspace', 'Delete']}
             >
-              <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--fc-dot-grid)" />
-              <Controls />
+              <Background variant={BackgroundVariant.Lines} gap={32} size={1} color="rgba(148, 163, 184, 0.055)" />
+              <Controls position="bottom-right" />
               <MiniMap
-                nodeColor={(n) => getNodeDefinition(String((n.data as Record<string, unknown>)?.nodeType ?? '')).color}
-                maskColor="rgba(8, 9, 15, 0.72)"
+                position="bottom-left"
+                className="hidden lg:block"
+                nodeColor={(n) => {
+                  const t = String((n.data as Record<string, unknown>)?.nodeType ?? '');
+                  const cat = getNodeDefinition(t).category;
+                  if (cat === 'trigger') return '#F5A623';
+                  if (cat === 'ai') return '#EA4B71';
+                  if (cat === 'logic' || cat === 'data') return '#FFB3C7';
+                  return '#10B981';
+                }}
+                maskColor="rgba(8, 9, 15, 0.78)"
               />
             </ReactFlow>
           </div>
 
           {/* Bottom Execution / Validation Drawer */}
-          <div className="border-t border-[var(--fc-border)] bg-[var(--fc-sidebar)] shrink-0">
+          <div className="border-t border-white/[0.07] bg-[#0F1219]/95 shrink-0 z-10">
             <button
               type="button"
               onClick={() => setBottomOpen((v) => !v)}
-              className="w-full h-10 px-4 flex items-center justify-between text-xs text-[var(--fc-text-muted)] hover:text-[var(--fc-text)]"
+              className="w-full h-9 px-4 flex items-center justify-between text-[11px] text-slate-400 hover:text-white transition-colors"
             >
-              <span className="flex items-center gap-3">
-                <span className="font-semibold text-[var(--fc-text)]">Execution & Validation</span>
+              <span className="flex items-center gap-2.5 truncate">
+                <span className="font-semibold text-slate-200">Execution &amp; Logs</span>
                 <span className="font-mono-tabular">
-                  {validation.valid ? 'DAG valid' : `${validation.errors.length} validation error(s)`}
+                  {validation.valid ? 'DAG valid' : `${validation.errors.length} error(s)`}
                 </span>
                 {activeExecution && (
-                  <span className="font-mono-tabular">
-                    · Last run: {activeExecution.status} ({activeExecution.duration_ms ?? 0} ms)
+                  <span className="font-mono-tabular text-emerald-400">
+                    · {activeExecution.status} ({activeExecution.duration_ms ?? 0} ms)
                   </span>
                 )}
               </span>
-              {bottomOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+              {bottomOpen ? <ChevronDown className="w-3.5 h-3.5 shrink-0" /> : <ChevronUp className="w-3.5 h-3.5 shrink-0" />}
             </button>
 
             {bottomOpen && (
-              <div className="h-[220px] overflow-y-auto px-4 pb-4 pt-1 border-t border-[var(--fc-border)] grid md:grid-cols-2 gap-4 text-xs">
+              <div className="h-[200px] overflow-y-auto px-4 pb-4 pt-2 border-t border-white/[0.06] grid md:grid-cols-2 gap-4 text-xs">
                 <div className="space-y-2">
-                  <p className="font-semibold text-[var(--fc-text)]">Graph Checks</p>
+                  <p className="font-semibold text-white">Graph Checks</p>
                   {validation.errors.length === 0 ? (
-                    <p className="text-[#16A34A] dark:text-[#22C55E]">
-                      Valid DAG · Execution order: <span className="font-mono-tabular">{validation.executionOrder.join(' → ')}</span>
+                    <p className="text-emerald-400">
+                      Valid DAG · Order: <span className="font-mono-tabular text-slate-300">{validation.executionOrder.join(' → ')}</span>
                     </p>
                   ) : (
-                    <ul className="space-y-1 text-[#DC2626] dark:text-[#F87171]">
+                    <ul className="space-y-1 text-rose-400">
                       {validation.errors.map((err) => (
                         <li key={err}>• {err}</li>
                       ))}
                     </ul>
                   )}
                   {validation.warnings.map((w) => (
-                    <p key={w} className="text-[#B45309] dark:text-[#FBBF24]">• {w}</p>
+                    <p key={w} className="text-amber-400">• {w}</p>
                   ))}
-                  {integrationsQuery.isError && (
-                    <p className="text-[#DC2626] dark:text-[#F87171]">
-                      • Could not load integration status: {extractApiError(integrationsQuery.error)}
-                    </p>
-                  )}
                   {!isConnected && (
-                    <p className="text-[var(--fc-text-muted)] pt-2">
-                      Real node execution requires the local Django engine. No fake timers or simulated outputs are used in preview mode.
+                    <p className="text-slate-400 pt-1">
+                      Connect the Django backend to run workflows and stream real execution output.
                     </p>
                   )}
                 </div>
 
                 <div className="space-y-2">
-                  <p className="font-semibold text-[var(--fc-text)]">Output & Logs (JSON)</p>
+                  <p className="font-semibold text-white">Output &amp; Logs (JSON)</p>
                   {runError && (
-                    <div className="p-2.5 rounded-lg bg-[#EF4444]/10 border border-[#EF4444]/30 text-[#DC2626] dark:text-[#FCA5A5] font-mono-tabular text-[11px]">
+                    <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 font-mono-tabular text-[11px]">
                       {runError}
                     </div>
                   )}
                   {running ? (
-                    <div className="flex items-center gap-2 text-[var(--fc-text-muted)]">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Executing in Django...
+                    <div className="flex items-center gap-2 text-slate-300">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#EA4B71]" /> Executing in Django...
                     </div>
                   ) : activeExecution ? (
-                    <pre className="p-3 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border)] font-mono-tabular text-[11px] overflow-x-auto max-h-[160px]">
+                    <pre className="p-3 rounded-lg bg-[#090B10] border border-white/[0.08] font-mono-tabular text-[11px] text-slate-300 overflow-x-auto max-h-[140px]">
                       {JSON.stringify(activeExecution, null, 2)}
                     </pre>
                   ) : nodeTestOutput ? (
-                    <pre className="p-3 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border)] font-mono-tabular text-[11px] overflow-x-auto max-h-[160px]">
+                    <pre className="p-3 rounded-lg bg-[#090B10] border border-white/[0.08] font-mono-tabular text-[11px] text-slate-300 overflow-x-auto max-h-[140px]">
                       {JSON.stringify(nodeTestOutput, null, 2)}
                     </pre>
                   ) : !runError ? (
-                    <p className="text-[var(--fc-text-subtle)]">
-                      Run the workflow or test a node when connected to inspect real JSON output.
-                    </p>
+                    <p className="text-slate-500">Run the workflow or test a node to inspect real output.</p>
                   ) : null}
                 </div>
               </div>
@@ -1100,29 +1543,60 @@ function EditorInner() {
           </div>
         </div>
 
-        {/* Right Node Configuration Panel */}
+        {/* Right Floating Glass Properties Panel — Mirrors Screenshot */}
         {rightOpen && (
-          <aside className="w-[310px] max-w-[85vw] border-l border-[var(--fc-border)] bg-[var(--fc-sidebar)] flex flex-col shrink-0 z-20 absolute md:static inset-y-0 right-0 shadow-2xl md:shadow-none">
+          <aside className="w-[300px] max-w-[88vw] border-l border-white/[0.08] bg-[#12151E]/95 backdrop-blur-2xl flex flex-col shrink-0 z-20 absolute md:static inset-y-0 right-0 shadow-2xl">
+            <div className="h-12 px-4 border-b border-white/[0.07] flex items-center justify-between shrink-0">
+              <span className="text-xs font-semibold text-white tracking-tight">Properties</span>
+              <button
+                type="button"
+                onClick={() => setRightOpen(false)}
+                className="p-1 rounded-md text-slate-500 hover:text-white hover:bg-white/[0.08]"
+                aria-label="Close Properties panel"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
             {!selectedNode || !selectedDef ? (
-              <div className="p-6 text-xs text-[var(--fc-text-muted)] leading-relaxed">
-                Select any node on the canvas to edit its parameters, bind expressions, choose credentials, or test it against the Django backend.
+              <div className="p-6 text-xs text-slate-400 leading-relaxed">
+                Select any node on the canvas to configure its parameters, model ID, credentials, and inspect live execution output.
               </div>
             ) : (
-              <div className="flex-1 overflow-y-auto p-4 space-y-5">
-                <div className="flex items-start justify-between gap-2 pb-3 border-b border-[var(--fc-border)]">
+              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                {/* Glowing Selected Node Header Card */}
+                <div
+                  className="rounded-xl p-3 flex items-center justify-between gap-2.5 border"
+                  style={{
+                    background: `linear-gradient(135deg, ${selectedNodeAccent}24, rgba(16, 19, 27, 0.94))`,
+                    borderColor: `${selectedNodeAccent}66`,
+                    boxShadow: `0 0 24px -10px ${selectedNodeAccent}80`,
+                  }}
+                >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
                       className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: `${selectedDef.color}20`, color: selectedDef.color }}
+                      style={{
+                        backgroundColor: `${selectedNodeAccent}2E`,
+                        color: selectedNodeAccent,
+                        boxShadow: `inset 0 0 0 1px ${selectedNodeAccent}55`,
+                      }}
                     >
                       <NodeIcon name={selectedDef.icon} className="w-4 h-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[var(--fc-text)] truncate">{selectedDef.name}</p>
-                      <p className="text-[11px] font-mono-tabular text-[var(--fc-text-subtle)] truncate">id: {selectedNode.id}</p>
+                      <p
+                        className="text-[9.5px] font-bold tracking-wider uppercase truncate"
+                        style={{ color: selectedNodeAccent }}
+                      >
+                        {CATEGORY_META[selectedDef.category].label}
+                      </p>
+                      <p className="text-xs font-semibold text-white truncate">
+                        {selectedNode.data.label || selectedDef.name}
+                      </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-0.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => {
@@ -1138,7 +1612,7 @@ function EditorInner() {
                           },
                         ]);
                       }}
-                      className="p-1.5 rounded-md text-[var(--fc-text-muted)] hover:bg-[var(--fc-elevated)]"
+                      className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-white/[0.08]"
                       title="Duplicate node"
                     >
                       <Copy className="w-3.5 h-3.5" />
@@ -1151,7 +1625,7 @@ function EditorInner() {
                         setEdges((eds) => eds.filter((e) => e.source !== selectedNode.id && e.target !== selectedNode.id));
                         setSelectedNodeId(null);
                       }}
-                      className="p-1.5 rounded-md text-[#DC2626] dark:text-[#EF4444] hover:bg-[var(--fc-elevated)]"
+                      className="p-1.5 rounded-md text-rose-400 hover:bg-rose-500/15"
                       title="Delete node"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1159,30 +1633,29 @@ function EditorInner() {
                   </div>
                 </div>
 
-                {/* Label & Description */}
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-[11px] font-medium text-[var(--fc-text-muted)] mb-1">Node Name</label>
-                    <input
-                      value={selectedNode.data.label}
-                      onChange={(e) => updateSelectedNodeData({ label: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-medium text-[var(--fc-text-muted)] mb-1">Notes</label>
-                    <input
-                      value={selectedNode.data.description ?? ''}
-                      onChange={(e) => updateSelectedNodeData({ description: e.target.value })}
-                      placeholder="Optional description..."
-                      className="w-full px-3 py-1.5 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border)] text-xs"
-                    />
-                  </div>
+                {/* Parameters Header with Timing Badge */}
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[11px] font-semibold text-slate-200">Parameters</span>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-mono-tabular text-emerald-400">
+                    <Clock className="w-3 h-3" />
+                    {selectedNode.data.executionDurationMs !== undefined
+                      ? `${(selectedNode.data.executionDurationMs / 1000).toFixed(2)}s`
+                      : 'ready'}
+                  </span>
                 </div>
 
-                {/* Dynamic Parameter Form */}
-                <div className="space-y-3.5 pt-2 border-t border-[var(--fc-border)]">
-                  <p className="text-[11px] font-semibold text-[var(--fc-text)]">Parameters</p>
+                {/* Label Input */}
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-medium text-slate-400">Node Label</label>
+                  <input
+                    value={selectedNode.data.label}
+                    onChange={(e) => updateSelectedNodeData({ label: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-[#090B10] border border-white/[0.09] text-xs text-white focus:outline-none focus:border-[#EA4B71]"
+                  />
+                </div>
+
+                {/* Dynamic Parameter Fields */}
+                <div className="space-y-3">
                   {selectedDef.parameters.map((param) => {
                     const value = selectedNode.data.config?.[param.key] ?? param.defaultValue ?? '';
                     const exprCheck =
@@ -1203,22 +1676,18 @@ function EditorInner() {
                     const credentialPlaceholder = (() => {
                       if (!isConnected) return 'Connect Django to load vault';
                       if (param.envFallbackIntegration && envAvailability.statusLoaded && envAvail) {
-                        if (envAvail.configured && envAvail.canUseEnv) {
-                          return 'Use default environment credentials';
-                        }
-                        if (envAvail.configured && !envAvail.canUseEnv) {
-                          return 'Select credential (env default restricted)...';
-                        }
-                        return 'Select credential (not configured in .env)...';
+                        if (envAvail.configured && envAvail.canUseEnv) return 'Use default environment credentials';
+                        if (envAvail.configured && !envAvail.canUseEnv) return 'Select credential (env restricted)...';
+                        return 'Select credential (missing in .env)...';
                       }
                       return 'Select credential...';
                     })();
 
                     return (
                       <div key={param.key} className="space-y-1">
-                        <label className="block text-[11px] font-medium text-[var(--fc-text-muted)]">
+                        <label className="block text-[11px] font-medium text-slate-400">
                           {param.label}
-                          {isConditionallyRequired && <span className="text-[#EF4444] ml-0.5">*</span>}
+                          {isConditionallyRequired && <span className="text-rose-400 ml-0.5">*</span>}
                         </label>
 
                         {param.type === 'select' ? (() => {
@@ -1241,7 +1710,7 @@ function EditorInner() {
                               <select
                                 value={currentSelectValue}
                                 onChange={(e) => updateSelectedConfig(param.key, e.target.value)}
-                                className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-xs"
+                                className="w-full px-2.5 py-2 rounded-lg bg-[#090B10] border border-white/[0.09] text-xs text-white focus:outline-none focus:border-[#EA4B71]"
                               >
                                 {baseOptions.map((opt) => (
                                   <option key={opt.value || '__default__'} value={opt.value}>
@@ -1259,19 +1728,17 @@ function EditorInner() {
                                 )}
                               </select>
                               {modelValidationError && (
-                                <p className="text-[10px] text-[#DC2626] dark:text-[#F87171]">
-                                  {modelValidationError}
-                                </p>
+                                <p className="text-[10px] text-rose-400">{modelValidationError}</p>
                               )}
                             </div>
                           );
                         })() : param.type === 'boolean' ? (
-                          <label className="inline-flex items-center gap-2 text-xs text-[var(--fc-text)] cursor-pointer">
+                          <label className="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={Boolean(value)}
                               onChange={(e) => updateSelectedConfig(param.key, e.target.checked)}
-                              className="accent-[#8B5CF6]"
+                              className="accent-[#EA4B71]"
                             />
                             <span>Enabled</span>
                           </label>
@@ -1280,7 +1747,7 @@ function EditorInner() {
                             <select
                               value={String(value)}
                               onChange={(e) => updateSelectedConfig(param.key, e.target.value)}
-                              className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-xs"
+                              className="w-full px-2.5 py-2 rounded-lg bg-[#090B10] border border-white/[0.09] text-xs text-white focus:outline-none focus:border-[#EA4B71]"
                             >
                               <option value="">{credentialPlaceholder}</option>
                               {(credentialsQuery.data ?? [])
@@ -1291,27 +1758,19 @@ function EditorInner() {
                             </select>
                             {param.envFallbackIntegration && isConnected && envAvailability.statusLoaded && envAvail && !String(value).trim() && (
                               envAvail.configured && envAvail.canUseEnv ? (
-                                <p className="text-[10px] text-[#16A34A] dark:text-[#4ADE80]">
-                                  Authorized to use backend .env credentials by default.
-                                </p>
-                              ) : envAvail.configured && !envAvail.canUseEnv ? (
-                                <p className="text-[10px] text-[#D97706] dark:text-[#FBBF24]">
-                                  Shared backend credentials are restricted to authorized accounts. Select or add a saved credential.
-                                </p>
+                                <p className="text-[10px] text-emerald-400">Using backend .env credentials by default.</p>
                               ) : (
-                                <p className="text-[10px] text-[#DC2626] dark:text-[#F87171]">
-                                  No default backend credential configured. Add one in the Credentials Vault.
-                                </p>
+                                <p className="text-[10px] text-amber-400">Select or add a credential in the vault.</p>
                               )
                             )}
                           </div>
                         ) : param.type === 'textarea' || param.type === 'json' || param.type === 'expression' ? (
                           <textarea
-                            rows={param.type === 'json' ? 4 : 3}
+                            rows={param.type === 'json' ? 3 : 3}
                             value={typeof value === 'string' ? value : JSON.stringify(value, null, 2)}
                             onChange={(e) => updateSelectedConfig(param.key, e.target.value)}
                             placeholder={param.placeholder}
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-xs font-mono-tabular leading-relaxed"
+                            className="w-full px-2.5 py-2 rounded-lg bg-[#090B10] border border-white/[0.09] text-xs text-slate-200 font-mono-tabular leading-relaxed focus:outline-none focus:border-[#EA4B71]"
                           />
                         ) : (
                           <input
@@ -1332,54 +1791,114 @@ function EditorInner() {
                                 ? `Default: ${geminiDefaultModel}`
                                 : param.placeholder
                             }
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-xs"
+                            className="w-full px-2.5 py-2 rounded-lg bg-[#090B10] border border-white/[0.09] text-xs text-white focus:outline-none focus:border-[#EA4B71]"
                           />
                         )}
 
-                        {param.description && (
-                          <p className="text-[10px] text-[var(--fc-text-subtle)]">{param.description}</p>
-                        )}
                         {exprCheck && !exprCheck.valid && (
-                          <p className="text-[10px] text-[#DC2626] dark:text-[#F87171]">
-                            {exprCheck.errors.join(' ')}
-                          </p>
+                          <p className="text-[10px] text-rose-400">{exprCheck.errors.join(' ')}</p>
                         )}
                       </div>
                     );
                   })}
                 </div>
 
-                {/* Variable Suggestions */}
-                <div className="pt-3 border-t border-[var(--fc-border)] space-y-2">
-                  <p className="text-[11px] font-semibold text-[var(--fc-text)]">Safe Variables</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {upstreamSuggestions.slice(0, 8).map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        onClick={() => {
-                          void navigator.clipboard.writeText(v);
-                          pushToast({ title: `Copied ${v}`, variant: 'info' });
-                        }}
-                        className="font-mono-tabular text-[10px] px-2 py-1 rounded bg-[var(--fc-bg)] border border-[var(--fc-border)] text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:border-[#8B5CF6]/50"
-                      >
-                        {v}
-                      </button>
-                    ))}
-                  </div>
+                {/* Output Preview Box matching Screenshot */}
+                <div className="space-y-1.5 pt-2 border-t border-white/[0.07]">
+                  <p className="text-[11px] font-medium text-slate-400">Output</p>
+                  <pre className="w-full p-2.5 rounded-lg bg-[#090B10] border border-white/[0.08] font-mono-tabular text-[10.5px] text-slate-300 leading-relaxed whitespace-pre-wrap break-words max-h-[110px] overflow-y-auto">
+                    {displayOutputText}
+                  </pre>
                 </div>
 
-                {selectedDef.helpText && (
-                  <p className="text-[11px] text-[var(--fc-text-muted)] leading-relaxed pt-3 border-t border-[var(--fc-border)]">
-                    {selectedDef.helpText}
-                  </p>
+                {/* Safe Variable Chips */}
+                {upstreamSuggestions.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-[10.5px] font-medium text-slate-500">Insert Variable</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {upstreamSuggestions.slice(0, 5).map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard.writeText(v);
+                            pushToast({ title: `Copied ${v}`, variant: 'info' });
+                          }}
+                          className="font-mono-tabular text-[10px] px-2 py-0.5 rounded bg-[#090B10] border border-white/[0.08] text-slate-400 hover:text-white hover:border-[#EA4B71]/50 transition-colors"
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
+
+                {/* Collapsible Status Section matching Screenshot */}
+                <div className="pt-2 border-t border-white/[0.07] space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setStatusExpanded((v) => !v)}
+                    className="w-full flex items-center justify-between text-[11px] font-medium"
+                  >
+                    <span className="inline-flex items-center gap-2 text-emerald-400">
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          selectedNode.data.executionStatus === 'failed'
+                            ? 'bg-rose-400'
+                            : selectedNode.data.executionStatus === 'running'
+                              ? 'bg-blue-400 animate-pulse'
+                              : 'bg-emerald-400'
+                        }`}
+                      />
+                      <span className="capitalize">
+                        {selectedNode.data.executionStatus ?? 'status'}
+                      </span>
+                    </span>
+                    {statusExpanded ? (
+                      <ChevronUp className="w-3.5 h-3.5 text-slate-500" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                    )}
+                  </button>
+
+                  {statusExpanded && (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5 text-[11px] font-mono-tabular text-slate-400">
+                        <Clock className="w-3 h-3" />
+                        <span>
+                          {selectedNode.data.executionDurationMs !== undefined
+                            ? `${(selectedNode.data.executionDurationMs / 1000).toFixed(2)}s`
+                            : 'Awaiting run'}
+                        </span>
+                      </div>
+                      <div className="h-1 rounded-full bg-white/[0.08] overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width:
+                              selectedNode.data.executionStatus === 'completed'
+                                ? '100%'
+                                : selectedNode.data.executionStatus === 'running'
+                                  ? '62%'
+                                  : selectedNode.data.executionStatus === 'failed'
+                                    ? '100%'
+                                    : '24%',
+                            background:
+                              selectedNode.data.executionStatus === 'failed'
+                                ? '#EF4444'
+                                : `linear-gradient(90deg, ${selectedNodeAccent}, #34D399)`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                 <button
                   type="button"
                   onClick={() => void handleTestNode()}
                   disabled={!isConnected}
-                  className="w-full py-2 rounded-lg border border-[var(--fc-border-strong)] bg-[var(--fc-card)] hover:bg-[var(--fc-elevated)] text-xs font-medium disabled:opacity-45"
+                  className="w-full py-2 rounded-lg border border-white/12 bg-white/[0.04] hover:bg-white/[0.09] text-xs font-medium text-slate-100 transition-colors disabled:opacity-45"
                 >
                   {isConnected ? 'Test This Node' : 'Test Node (Backend Required)'}
                 </button>

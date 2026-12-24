@@ -96,7 +96,7 @@ export const BUILTIN_TEMPLATES: WorkflowTemplateRecord[] = [
       { id: 'n1', type: 'flowcraftNode', position: { x: 60, y: 160 }, data: { label: 'Daily 9 AM IST', nodeType: 'schedule_trigger', config: { cron_expression: '0 9 * * *', timezone: 'Asia/Kolkata' } } },
       { id: 'n2', type: 'flowcraftNode', position: { x: 340, y: 160 }, data: { label: 'Read Leads', nodeType: 'read_records', config: { collection: 'leads', limit: 25 } } },
       { id: 'n3', type: 'flowcraftNode', position: { x: 620, y: 160 }, data: { label: 'Generate Report', nodeType: 'text_generator', config: { instructions: 'Summarize these records into a daily digest: {{nodes.n2.output.records}}', tone: 'professional' } } },
-      { id: 'n4', type: 'flowcraftNode', position: { x: 900, y: 160 }, data: { label: 'Send Digest', nodeType: 'console_email', config: { to: 'ops@example.local', subject: 'Daily FlowCraft Report', body: '{{nodes.n3.output.text}}' } } },
+      { id: 'n4', type: 'flowcraftNode', position: { x: 900, y: 160 }, data: { label: 'Send Digest', nodeType: 'console_email', config: { to: 'ops@example.local', subject: 'Daily X8N Report', body: '{{nodes.n3.output.text}}' } } },
     ],
     edges: [
       { id: 'e1-2', source: 'n1', target: 'n2' },

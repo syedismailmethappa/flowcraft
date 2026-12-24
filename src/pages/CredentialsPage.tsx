@@ -87,7 +87,7 @@ export function CredentialsPage() {
             type="button"
             disabled={!isConnected}
             onClick={() => setCreateOpen(true)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-[#8B5CF6] hover:bg-[#7C3AED] active:bg-[#6D28D9] text-white text-xs font-semibold min-h-[42px] sm:min-h-0 disabled:opacity-45 shadow-sm"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-[#EA4B71] hover:bg-[#D63B61] active:bg-[#6D28D9] text-white text-xs font-semibold min-h-[42px] sm:min-h-0 disabled:opacity-45 shadow-sm"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Credential</span>
@@ -106,7 +106,7 @@ export function CredentialsPage() {
             <KeyRound className="w-8 h-8 text-[var(--fc-text-subtle)] mx-auto mb-3" />
             <h3 className="text-base font-semibold text-[var(--fc-text)]">Sign in with Django backend running</h3>
             <p className="text-sm text-[var(--fc-text-muted)] mt-1">
-              For security, FlowCraft AI never accepts or stores credentials locally in preview mode.
+              For security, X8N AI never accepts or stores credentials locally in preview mode.
             </p>
           </div>
         ) : (listQuery.data ?? []).length === 0 ? (
@@ -127,7 +127,7 @@ export function CredentialsPage() {
                         {cred.masked_identifier}
                       </p>
                     </div>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#8B5CF6]/12 text-[#7C3AED] dark:text-[#C4B5FD] capitalize">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#EA4B71]/12 text-[#D63B61] dark:text-[#FFB3C7] capitalize">
                       {cred.status}
                     </span>
                   </div>
@@ -246,7 +246,7 @@ export function CredentialsPage() {
             <button type="button" onClick={() => setCreateOpen(false)} className="px-4 py-2 rounded-lg border border-[var(--fc-border-strong)] text-xs">
               Cancel
             </button>
-            <button type="submit" disabled={createMut.isPending} className="px-4 py-2 rounded-lg bg-[#8B5CF6] text-white text-xs font-medium">
+            <button type="submit" disabled={createMut.isPending} className="px-4 py-2 rounded-lg bg-[#EA4B71] text-white text-xs font-medium">
               Encrypt & Save
             </button>
           </div>

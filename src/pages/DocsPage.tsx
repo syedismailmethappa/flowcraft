@@ -5,9 +5,9 @@ export function DocsPage() {
     <DashboardLayout title="Documentation">
       <div className="max-w-4xl mx-auto space-y-8 text-sm">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-[var(--fc-text)]">FlowCraft AI Setup & Reference</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-[var(--fc-text)]">X8N AI Setup & Reference</h2>
           <p className="text-[var(--fc-text-muted)] mt-2 leading-relaxed">
-            FlowCraft AI pairs a React Flow visual editor with a full Django 5.2 LTS backend in the <span className="font-mono-tabular text-[var(--fc-text)]">backend/</span> directory. Because this browser preview runs only the Vite frontend, follow the steps below to run the real Python execution engine locally for free.
+            X8N AI pairs a React Flow visual editor with a full Django 5.2 LTS backend in the <span className="font-mono-tabular text-[var(--fc-text)]">backend/</span> directory. Because this browser preview runs only the Vite frontend, follow the steps below to run the real Python execution engine locally for free.
           </p>
         </div>
 
@@ -41,7 +41,7 @@ python manage.py runserver`}</pre>
         <section className="surface-card rounded-2xl p-6 space-y-3">
           <h3 className="text-base font-semibold text-[var(--fc-text)]">3. Expression Syntax</h3>
           <p className="text-xs text-[var(--fc-text-muted)]">
-            FlowCraft AI uses a restricted AST-free lookup parser with zero eval execution. Supported roots:
+            X8N AI uses a restricted AST-free lookup parser with zero eval execution. Supported roots:
           </p>
           <ul className="font-mono-tabular text-xs text-[var(--fc-text)] space-y-1.5 list-disc list-inside">
             <li>{'{{input.email}}'}</li>
