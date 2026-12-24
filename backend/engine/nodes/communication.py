@@ -9,17 +9,24 @@ from typing import Any
 from django.conf import settings
 from django.core.mail import send_mail
 
+from apps.common.email_validation import validate_email_address, validate_header_text
 from apps.credentials.services import resolve_credential_secret
 from engine.expressions import render_value
 from engine.registry import register_node
 
 
 def _console_email(config: dict[str, Any], context: dict[str, Any], meta: dict[str, Any]) -> dict[str, Any]:
-    recipient = str(render_value(config.get("to", ""), context) or "").strip()
-    subject = str(render_value(config.get("subject", "FlowCraft Notification"), context) or "")
+    recipient = validate_email_address(
+        render_value(config.get("to", ""), context),
+        field_name="Recipient email (To)",
+        allow_empty=False,
+        allow_template=False,
+    )
+    subject = validate_header_text(
+        str(render_value(config.get("subject", "FlowCraft Notification"), context) or ""),
+        field_name="Subject",
+    )
     body = str(render_value(config.get("body", ""), context) or "")
-    if not recipient or "@" not in recipient:
-        raise ValueError("A valid recipient email address is required.")
     send_mail(
         subject=subject,
         message=body,
@@ -31,14 +38,26 @@ def _console_email(config: dict[str, Any], context: dict[str, Any], meta: dict[s
 
 
 def _gmail_send(config: dict[str, Any], context: dict[str, Any], meta: dict[str, Any]) -> dict[str, Any]:
-    recipient = str(render_value(config.get("to", ""), context) or "").strip()
-    subject = str(render_value(config.get("subject", ""), context) or "")
+    recipient = validate_email_address(
+        render_value(config.get("to", ""), context),
+        field_name="Recipient email (To)",
+        allow_empty=False,
+        allow_template=False,
+    )
+    reply_to = validate_email_address(
+        render_value(config.get("reply_to", ""), context),
+        field_name="Reply-To email",
+        allow_empty=True,
+        allow_template=False,
+    )
+    subject = validate_header_text(
+        str(render_value(config.get("subject", ""), context) or ""),
+        field_name="Subject",
+    )
     body = str(render_value(config.get("body", ""), context) or "")
-    reply_to = str(render_value(config.get("reply_to", ""), context) or "").strip()
-    email_format = str(config.get("format", "plain"))
-
-    if not recipient or "@" not in recipient:
-        raise ValueError("A valid recipient email address is required.")
+    email_format = str(config.get("format", "plain")).strip().lower()
+    if email_format not in {"plain", "html"}:
+        email_format = "plain"
 
     from apps.integrations.services import (
         is_gmail_env_configured,
@@ -103,7 +122,20 @@ def _gmail_send(config: dict[str, Any], context: dict[str, Any], meta: dict[str,
         msg.set_content(body)
 
     encoded = base64.urlsafe_b64encode(msg.as_bytes()).decode("utf-8")
-    sent = service.users().messages().send(userId="me", body={"raw": encoded}).execute()
+    try:
+        sent = service.users().messages().send(userId="me", body={"raw": encoded}).execute()
+    except Exception as exc:
+        err_text = str(exc)
+        if "invalid to header" in err_text.lower():
+            raise ValueError(
+                f"Gmail rejected recipient header for {recipient!r}. "
+                "Ensure the 'To' field resolves to a single valid email address."
+            ) from exc
+        if "401" in err_text or "403" in err_text or "invalid_grant" in err_text.lower():
+            raise PermissionError(
+                "Gmail OAuth2 authorization failed. Re-verify your refresh token and OAuth2 credentials."
+            ) from exc
+        raise RuntimeError(f"Gmail delivery failed: {err_text[:280]}") from exc
     return {"sent": True, "message_id": sent.get("id"), "to": recipient, "subject": subject}
 
 

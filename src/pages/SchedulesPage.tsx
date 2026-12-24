@@ -10,14 +10,15 @@ export function SchedulesPage() {
   const health = useAppStore((s) => s.backendHealth);
   const accessToken = useAppStore((s) => s.accessToken);
   const pushToast = useAppStore((s) => s.pushToast);
-  const isConnected = health.status === 'ok' && Boolean(accessToken);
-  const isSyncMode = health.status === 'ok' && health.execution_mode !== 'celery';
+  const isConnected = (health.status === 'ok' || health.status === 'degraded') && Boolean(accessToken);
+  const isSyncMode = (health.status === 'ok' || health.status === 'degraded') && health.execution_mode !== 'celery';
   const qc = useQueryClient();
 
   const [open, setOpen] = useState(false);
   const [workflowId, setWorkflowId] = useState('');
   const [cron, setCron] = useState('*/1 * * * *');
   const [timezone, setTimezone] = useState('Asia/Kolkata');
+  const [missedRunPolicy, setMissedRunPolicy] = useState<'skip' | 'run_once'>('skip');
   const [description, setDescription] = useState('');
 
   const listQuery = useQuery({
@@ -40,6 +41,7 @@ export function SchedulesPage() {
         timezone,
         description,
         is_enabled: !isSyncMode,
+        missed_run_policy: missedRunPolicy,
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['schedules'] });
@@ -105,12 +107,14 @@ export function SchedulesPage() {
           </div>
         ) : (
           <div className="surface-card rounded-2xl overflow-hidden overflow-x-auto">
-            <table className="w-full text-left text-xs min-w-[680px]">
+            <table className="w-full text-left text-xs min-w-[820px]">
               <thead className="border-b border-[var(--fc-border)] bg-[var(--fc-sidebar)] text-[var(--fc-text-muted)]">
                 <tr>
                   <th className="py-3 px-4 font-medium">Workflow</th>
                   <th className="py-3 px-4 font-medium">Cron</th>
                   <th className="py-3 px-4 font-medium">Timezone</th>
+                  <th className="py-3 px-4 font-medium">Last Run</th>
+                  <th className="py-3 px-4 font-medium">Next Run</th>
                   <th className="py-3 px-4 font-medium">Status</th>
                   <th className="py-3 px-4 font-medium text-right">Actions</th>
                 </tr>
@@ -118,9 +122,27 @@ export function SchedulesPage() {
               <tbody className="divide-y divide-[var(--fc-border)]">
                 {(listQuery.data ?? []).map((sch) => (
                   <tr key={sch.id}>
-                    <td className="py-3 px-4 font-medium text-[var(--fc-text)]">{sch.workflow_name}</td>
+                    <td className="py-3 px-4 font-medium text-[var(--fc-text)]">
+                      <div>{sch.workflow_name}</div>
+                      {sch.last_error && (
+                        <div className="text-[11px] font-normal text-[#DC2626] dark:text-[#FCA5A5] mt-0.5 max-w-xs truncate" title={sch.last_error}>
+                          {sch.last_error}
+                        </div>
+                      )}
+                    </td>
                     <td className="py-3 px-4 font-mono-tabular text-[var(--fc-text-muted)]">{sch.cron_expression}</td>
                     <td className="py-3 px-4 text-[var(--fc-text-muted)]">{sch.timezone}</td>
+                    <td className="py-3 px-4 font-mono-tabular text-[var(--fc-text-muted)]">
+                      {sch.last_run_at ? new Date(sch.last_run_at).toLocaleString() : '—'}
+                      {sch.last_status && (
+                        <span className={`ml-1.5 capitalize ${sch.last_status === 'failed' ? 'text-[#DC2626] dark:text-[#F87171]' : ''}`}>
+                          ({sch.last_status})
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 font-mono-tabular text-[var(--fc-text-muted)]">
+                      {sch.next_run_at ? new Date(sch.next_run_at).toLocaleString() : '—'}
+                    </td>
                     <td className="py-3 px-4">{sch.is_enabled ? 'Enabled' : 'Disabled'}</td>
                     <td className="py-3 px-4 text-right space-x-2">
                       <button
@@ -175,6 +197,13 @@ export function SchedulesPage() {
               <option value="UTC">UTC</option>
               <option value="America/New_York">America/New_York</option>
               <option value="Europe/London">Europe/London</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium mb-1.5">Missed Run Policy</label>
+            <select value={missedRunPolicy} onChange={(e) => setMissedRunPolicy(e.target.value as 'skip' | 'run_once')} className="w-full px-3 py-2 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-sm">
+              <option value="skip">Skip missed runs (default)</option>
+              <option value="run_once">Run once when recovered</option>
             </select>
           </div>
           <div>

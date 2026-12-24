@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -11,9 +13,10 @@ from apps.schedules.models import Schedule
 from apps.workflows.models import Workflow
 
 
-def compute_next_run(expr: str, tz_name: str):
+def compute_next_run(expr: str, tz_name: str, *, base_dt: datetime | None = None):
+    """Compute the next timezone-aware cron fire time strictly after base_dt (or now)."""
     tz = ZoneInfo(tz_name)
-    base = datetime.now(tz)
+    base = base_dt.astimezone(tz) if base_dt is not None else datetime.now(tz)
     return croniter(expr, base).get_next(datetime)
 
 
@@ -30,24 +33,37 @@ class ScheduleSerializer(serializers.ModelSerializer):
             "cron_expression",
             "timezone",
             "is_enabled",
+            "missed_run_policy",
             "description",
             "next_run_at",
             "last_run_at",
+            "last_status",
+            "last_error",
+            "last_execution_id",
             "created_at",
         ]
-        read_only_fields = ["next_run_at", "last_run_at"]
+        read_only_fields = [
+            "next_run_at",
+            "last_run_at",
+            "last_status",
+            "last_error",
+            "last_execution_id",
+        ]
 
     def validate_cron_expression(self, value: str) -> str:
-        if not croniter.is_valid(value):
-            raise serializers.ValidationError("Invalid 5-part cron expression.")
-        return value
+        cleaned = (value or "").strip()
+        parts = cleaned.split()
+        if len(parts) != 5 or not croniter.is_valid(cleaned):
+            raise serializers.ValidationError("Invalid 5-part cron expression (e.g. '*/5 * * * *').")
+        return cleaned
 
     def validate_timezone(self, value: str) -> str:
+        cleaned = (value or "").strip()
         try:
-            ZoneInfo(value)
+            ZoneInfo(cleaned)
         except Exception as exc:
-            raise serializers.ValidationError(f"Unknown timezone '{value}'.") from exc
-        return value
+            raise serializers.ValidationError(f"Unknown IANA timezone '{cleaned}'.") from exc
+        return cleaned
 
     def validate(self, attrs):
         is_enabled = attrs.get("is_enabled", getattr(self.instance, "is_enabled", True))
@@ -80,7 +96,12 @@ class ScheduleViewSet(viewsets.ModelViewSet):
             raise serializers.ValidationError({"workflow_id": "Workflow not found in your workspace."})
         tz = serializer.validated_data.get("timezone", "Asia/Kolkata")
         cron = serializer.validated_data["cron_expression"]
-        serializer.save(workspace=ws, workflow=wf, next_run_at=compute_next_run(cron, tz))
+        serializer.save(
+            workspace=ws,
+            workflow=wf,
+            created_by=self.request.user,
+            next_run_at=compute_next_run(cron, tz),
+        )
 
     def perform_update(self, serializer):
         instance = self.get_object()

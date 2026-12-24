@@ -14,19 +14,19 @@ Deploy FlowCraft AI on Render's free tier using the included `render.yaml` Bluep
    - Build command: `./build.sh`
    - Start command: `python -m uvicorn config.asgi:application --host 0.0.0.0 --port "$PORT"`
    - Health check path: `/api/health/`
-   - Settings module: `config.settings.production`
+   - Settings module: `config.settings.production` (skips reading local `.env`)
    - Execution mode: `EXECUTION_MODE=sync`
 3. **`flowcraft-db`** (PostgreSQL, Free Plan)
    - Connected automatically via `DATABASE_URL` with `DB_SSL_REQUIRE=True`.
 
-> **Paid services omitted intentionally:** The Blueprint does **not** provision Redis, a Celery worker, or Celery Beat.
+> **Free-tier limitation:** The Blueprint intentionally omits Redis, Celery Worker, and Celery Beat. Manual and webhook-triggered workflows run synchronously inside the API request cycle. **Continuous scheduled workflows (`EXECUTION_MODE=celery`) require always-on services (Redis + Celery worker + Celery Beat).**
 
 ## Pre-Deployment Checklist
 
-1. Run `.\scripts\setup-windows.ps1` locally at least once so Django generates all migration files under `backend/apps/*/migrations/`.
+1. Run `.\scripts\setup-windows.ps1` (or `python manage.py makemigrations --check --dry-run`) locally so all migration files under `backend/apps/*/migrations/` are committed (including the `0002_*` execution, webhook, and schedule migrations).
 2. Verify `backend/build.sh` is committed with executable permissions (`git update-index --chmod=+x backend/build.sh`).
 3. Confirm `package-lock.json` and `backend/requirements.txt` are committed.
-4. Push the repository to your GitHub account.
+4. Push the repository to GitHub (never commit `backend/.env`, `db.sqlite3`, or `*.backup*` files).
 
 ## Deploy via Render Blueprint
 
@@ -35,7 +35,7 @@ Deploy FlowCraft AI on Render's free tier using the included `render.yaml` Bluep
 3. Fill in the `sync: false` environment variables:
 
 ### `flowcraft-api`
-- `FIELD_ENCRYPTION_KEY`: Generate once locally via `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. **Do not rotate casually** once credentials are saved in PostgreSQL.
+- `FIELD_ENCRYPTION_KEY`: Generate once locally via `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. **Do not rotate casually** once credentials or webhook secrets are saved in PostgreSQL.
 - `FRONTEND_URL`: `https://<your-flowcraft-web>.onrender.com`
 - `CORS_ALLOWED_ORIGINS`: `https://<your-flowcraft-web>.onrender.com`
 - `CSRF_TRUSTED_ORIGINS`: `https://<your-flowcraft-web>.onrender.com`
@@ -50,12 +50,17 @@ Deploy FlowCraft AI on Render's free tier using the included `render.yaml` Bluep
 ## Verify Deployment
 
 - Backend health: `https://<your-flowcraft-api>.onrender.com/api/health/`
-  - Expect HTTP `200`, `"status": "ok"`, `"database": "connected"`, `"database_engine": "postgresql"`, `"execution_mode": "sync"`.
+  - Expect HTTP `200`, `"status": "ok"`, `"database": "connected"`, `"database_engine": "postgresql"`, `"execution_mode": "sync"`, `"redis_configured": false`, `"redis_connected": false`.
+- Authenticated diagnostics: `GET /api/v1/system/diagnostics/` (with Bearer JWT)
 - Frontend UI: `https://<your-flowcraft-web>.onrender.com`
   - Sign up, log in, clone a template, execute Test 1 (zero-key workflow).
 
-## Free-Tier Limits & Policies
+## Upgrading to Continuous Async & Scheduled Workflows
 
-- **Web service spin-down:** Free Render web services sleep after ~15 minutes of inactivity; the first request after sleep takes 30–60 seconds.
-- **PostgreSQL free-tier expiration:** Render free PostgreSQL databases expire on a fixed schedule (check Render's current free database terms in the dashboard) and must be upgraded or backed up (`pg_dump`) before expiration.
-- **Scheduling:** Cron schedules require `EXECUTION_MODE=celery`, Redis, a Celery worker, and Celery Beat. They stay disabled on the free Blueprint. To add them later, provision a Render Key Value/Redis instance plus two background workers running `celery -A config worker -l info` and `celery -A config beat -l info`, then switch `EXECUTION_MODE=celery`.
+To enable `EXECUTION_MODE=celery` on Render:
+1. Provision an always-on **Render Key Value / Redis** instance and set `REDIS_URL` on all backend services.
+2. Add two background worker services (`rootDir: backend`, `DJANGO_SETTINGS_MODULE=config.settings.production`, `EXECUTION_MODE=celery`):
+   - Worker: `celery -A config worker -l info`
+   - Scheduler: `celery -A config beat -l info`
+3. Set `EXECUTION_MODE=celery` on `flowcraft-api` and redeploy.
+4. Note: `flowcraft-api` in `celery` mode will report `"status": "degraded"` on `/api/health/` if Redis is unreachable.

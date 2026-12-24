@@ -17,12 +17,16 @@ __pycache__/
 .pytest_cache/
 .coverage
 
-# Local databases
+# Local databases & backups
 *.sqlite3
 db.sqlite3
 backend/db.sqlite3
+*.backup*
+*.sqlite3.backup*
+db.sqlite3.backup-*
 
-# Logs & OS files
+# Local runtime state & logs
+.flowcraft-pids/
 *.log
 .DS_Store
 Thumbs.db

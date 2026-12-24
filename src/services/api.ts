@@ -9,8 +9,10 @@ import type {
   IntegrationTestResult,
   NotificationRecord,
   ScheduleRecord,
+  SystemDiagnosticsRecord,
   UserProfile,
   WebhookEndpointRecord,
+  WebhookEventRecord,
   WorkflowExecutionRecord,
   WorkflowGraphNode,
   WorkflowRecord,
@@ -195,9 +197,9 @@ export async function checkBackendHealth(overrideOrigin?: string): Promise<Backe
   try {
     const res = await axios.get(`${origin}/api/health/`, { timeout: HEALTH_TIMEOUT_MS });
     const data = res.data as Record<string, unknown>;
-    if (data && data.status === 'ok') {
+    if (data && (data.status === 'ok' || data.status === 'degraded')) {
       const health: BackendHealth = {
-        status: 'ok',
+        status: data.status === 'degraded' ? 'degraded' : 'ok',
         httpStatus: res.status,
         service: String(data.service ?? 'flowcraft-django'),
         version: String(data.version ?? '1.0'),
@@ -207,9 +209,11 @@ export async function checkBackendHealth(overrideOrigin?: string): Promise<Backe
         gemini_configured: typeof data.gemini_configured === 'boolean' ? data.gemini_configured : undefined,
         gmail_configured: typeof data.gmail_configured === 'boolean' ? data.gmail_configured : undefined,
         redis_configured: typeof data.redis_configured === 'boolean' ? data.redis_configured : undefined,
+        redis_connected: typeof data.redis_connected === 'boolean' ? data.redis_connected : undefined,
         redis: String(data.redis ?? 'not configured'),
         time_zone: String(data.time_zone ?? 'Asia/Kolkata'),
         checkedAt: Date.now(),
+        error: typeof data.detail === 'string' ? data.detail : undefined,
       };
       setBackendHealth(health);
       return health;
@@ -382,9 +386,29 @@ export const webhookApi = {
     const res = await apiClient.get('/api/v1/webhooks/');
     return (res.data.results ?? res.data) as WebhookEndpointRecord[];
   },
-  async create(payload: { workflow_id: string; mode: 'test' | 'production'; secret?: string }) {
+  async create(payload: {
+    workflow_id: string;
+    mode: 'test' | 'production';
+    secret?: string;
+    require_timestamp?: boolean;
+  }) {
     const res = await apiClient.post('/api/v1/webhooks/', payload);
     return res.data as WebhookEndpointRecord;
+  },
+  async rotateSecret(id: string, secret?: string) {
+    const res = await apiClient.post(`/api/v1/webhooks/${id}/rotate-secret/`, secret ? { secret } : {});
+    return res.data as {
+      id: string;
+      has_secret: boolean;
+      secret_rotated_at: string;
+      grace_seconds: number;
+      secret: string;
+      detail: string;
+    };
+  },
+  async events(id: string) {
+    const res = await apiClient.get(`/api/v1/webhooks/${id}/events/`);
+    return (res.data.results ?? res.data) as WebhookEventRecord[];
   },
   async remove(id: string) {
     await apiClient.delete(`/api/v1/webhooks/${id}/`);
@@ -396,7 +420,14 @@ export const scheduleApi = {
     const res = await apiClient.get('/api/v1/schedules/');
     return (res.data.results ?? res.data) as ScheduleRecord[];
   },
-  async create(payload: { workflow_id: string; cron_expression: string; timezone: string; description?: string; is_enabled?: boolean }) {
+  async create(payload: {
+    workflow_id: string;
+    cron_expression: string;
+    timezone: string;
+    description?: string;
+    is_enabled?: boolean;
+    missed_run_policy?: 'skip' | 'run_once';
+  }) {
     const res = await apiClient.post('/api/v1/schedules/', payload);
     return res.data as ScheduleRecord;
   },
@@ -406,6 +437,13 @@ export const scheduleApi = {
   },
   async remove(id: string) {
     await apiClient.delete(`/api/v1/schedules/${id}/`);
+  },
+};
+
+export const systemApi = {
+  async diagnostics() {
+    const res = await apiClient.get('/api/v1/system/diagnostics/');
+    return res.data as SystemDiagnosticsRecord;
   },
 };
 

@@ -113,7 +113,8 @@ function EditorInner() {
   const pushRecentNodeType = useAppStore((s) => s.pushRecentNodeType);
   const pushToast = useAppStore((s) => s.pushToast);
 
-  const isConnected = health.status === 'ok' && Boolean(accessToken);
+  const runInFlightRef = useRef(false);
+  const isConnected = (health.status === 'ok' || health.status === 'degraded') && Boolean(accessToken);
   const isNew = !id || id === 'new';
 
   const [workflowId, setWorkflowId] = useState<string>(isNew ? `local-${Date.now()}` : id!);
@@ -503,31 +504,8 @@ function EditorInner() {
     return validateWorkflowGraph(g.nodes, g.edges, envAvailability);
   }, [serializeGraph, envAvailability]);
 
-  const handleRun = async () => {
-    if (!isConnected) {
-      setBottomOpen(true);
-      pushToast({
-        title: 'Execution disabled in preview mode',
-        description: 'Start the Django backend and sign in to run workflows.',
-        variant: 'warning',
-      });
-      return;
-    }
-    if (!validation.valid) {
-      setBottomOpen(true);
-      pushToast({ title: 'Fix graph validation errors first', variant: 'error' });
-      return;
-    }
-    setRunning(true);
-    setRunError(null);
-    setBottomOpen(true);
-    try {
-      const saveResult = await handleSave();
-      if (!saveResult.ok) {
-        setRunError(`Could not save workflow before running: ${saveResult.error}`);
-        return;
-      }
-      const execution = await workflowApi.execute(saveResult.id, {});
+  const applyExecutionSnapshot = useCallback(
+    (execution: WorkflowExecutionRecord) => {
       setActiveExecution(execution);
       const nodeResults = execution.node_executions ?? [];
       setNodes((nds) =>
@@ -548,18 +526,132 @@ function EditorInner() {
       );
       if (execution.status === 'failed' && execution.error_summary) {
         setRunError(execution.error_summary);
+      } else if (execution.status === 'cancelled') {
+        setRunError(execution.error_summary ?? 'Execution cancelled.');
       }
+    },
+    [setNodes]
+  );
+
+  // Automatically poll active (pending / running) executions and stop on terminal state or unmount
+  const activeExecutionId = activeExecution?.id ?? null;
+  const activeExecutionStatus = activeExecution?.status ?? null;
+  useEffect(() => {
+    if (!isConnected || !activeExecutionId) return;
+    if (activeExecutionStatus !== 'pending' && activeExecutionStatus !== 'running') return;
+
+    let cancelled = false;
+    let timerId: number | null = null;
+    let consecutiveErrors = 0;
+
+    const poll = async () => {
+      if (cancelled) return;
+      try {
+        const latest = await executionApi.get(activeExecutionId);
+        if (cancelled) return;
+        consecutiveErrors = 0;
+        applyExecutionSnapshot(latest);
+
+        if (latest.status === 'pending' || latest.status === 'running') {
+          timerId = window.setTimeout(() => void poll(), 1500);
+          return;
+        }
+
+        setRunning(false);
+        runInFlightRef.current = false;
+        pushToast({
+          title: `Execution ${latest.status}`,
+          description:
+            latest.error_summary ??
+            (latest.status === 'completed'
+              ? `Completed in ${latest.duration_ms ?? 0} ms`
+              : `Finished with status ${latest.status}`),
+          variant:
+            latest.status === 'completed'
+              ? 'success'
+              : latest.status === 'cancelled'
+                ? 'info'
+                : 'error',
+        });
+      } catch (err) {
+        if (cancelled) return;
+        consecutiveErrors += 1;
+        if (consecutiveErrors >= 5) {
+          const msg = `Lost connection while checking execution status: ${extractApiError(err)}`;
+          setRunError(msg);
+          setRunning(false);
+          runInFlightRef.current = false;
+          pushToast({ title: 'Status polling stopped', description: msg, variant: 'error' });
+          return;
+        }
+        timerId = window.setTimeout(() => void poll(), 2500);
+      }
+    };
+
+    timerId = window.setTimeout(() => void poll(), 1000);
+    return () => {
+      cancelled = true;
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, [isConnected, activeExecutionId, activeExecutionStatus, applyExecutionSnapshot, pushToast]);
+
+  const handleRun = async () => {
+    if (runInFlightRef.current) return;
+    if (!isConnected) {
+      setBottomOpen(true);
       pushToast({
-        title: `Execution ${execution.status}`,
-        description: execution.error_summary ?? `Completed in ${execution.duration_ms ?? 0} ms`,
-        variant: execution.status === 'completed' ? 'success' : 'error',
+        title: 'Execution disabled in preview mode',
+        description: 'Start the Django backend and sign in to run workflows.',
+        variant: 'warning',
       });
+      return;
+    }
+    if (!validation.valid) {
+      setBottomOpen(true);
+      pushToast({ title: 'Fix graph validation errors first', variant: 'error' });
+      return;
+    }
+    runInFlightRef.current = true;
+    setRunning(true);
+    setRunError(null);
+    setBottomOpen(true);
+    let keepPolling = false;
+    try {
+      const saveResult = await handleSave();
+      if (!saveResult.ok) {
+        setRunError(`Could not save workflow before running: ${saveResult.error}`);
+        return;
+      }
+      const execution = await workflowApi.execute(saveResult.id, {});
+      applyExecutionSnapshot(execution);
+      if (execution.status === 'pending' || execution.status === 'running') {
+        keepPolling = true;
+        pushToast({
+          title: 'Execution queued',
+          description: 'Tracking live progress automatically...',
+          variant: 'info',
+        });
+      } else {
+        pushToast({
+          title: `Execution ${execution.status}`,
+          description: execution.error_summary ?? `Completed in ${execution.duration_ms ?? 0} ms`,
+          variant:
+            execution.status === 'completed'
+              ? 'success'
+              : execution.status === 'cancelled'
+                ? 'info'
+                : 'error',
+        });
+      }
     } catch (err) {
       const msg = extractApiError(err);
       setRunError(msg);
       pushToast({ title: 'Execution failed', description: msg, variant: 'error' });
     } finally {
-      setRunning(false);
+      if (!keepPolling) {
+        runInFlightRef.current = false;
+        setRunning(false);
+      }
     }
   };
 
@@ -567,8 +659,15 @@ function EditorInner() {
     if (!activeExecution || !isConnected) return;
     try {
       const updated = await executionApi.cancel(activeExecution.id);
-      setActiveExecution(updated);
-      pushToast({ title: 'Execution cancelled', variant: 'info' });
+      applyExecutionSnapshot(updated);
+      if (updated.status === 'cancelled') {
+        runInFlightRef.current = false;
+        setRunning(false);
+      }
+      pushToast({
+        title: updated.status === 'cancelled' ? 'Execution cancelled' : 'Cancellation requested',
+        variant: 'info',
+      });
     } catch (err) {
       const msg = extractApiError(err);
       setRunError(msg);

@@ -29,6 +29,53 @@ export function BackendStatusBanner({ compact = false }: { compact?: boolean }) 
     return null;
   }
 
+  if (health.status === 'degraded') {
+    if (compact) {
+      return (
+        <div className="flex items-center gap-2 text-xs text-[#B45309] dark:text-[#F59E0B] whitespace-nowrap shrink-0">
+          <CheckCircle2 className="w-3.5 h-3.5" />
+          <span>Django Connected (Degraded)</span>
+          <span className="text-[var(--fc-text-subtle)]">·</span>
+          <span className="text-[var(--fc-text-muted)] font-mono-tabular">
+            {health.execution_mode ?? 'celery'} · Redis unreachable
+          </span>
+        </div>
+      );
+    }
+    return (
+      <div className="px-4 py-2.5 border-b border-[var(--fc-border)] bg-[#F59E0B]/10 dark:bg-[#F59E0B]/8 text-[var(--fc-text)] flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <ServerOff className="w-4 h-4 text-[#B45309] dark:text-[#F59E0B] shrink-0" />
+          <p className="leading-snug">
+            <span className="font-semibold">Backend degraded</span>
+            <span className="mx-1.5 text-[var(--fc-text-subtle)]">·</span>
+            <span className="text-[var(--fc-text-muted)]">
+              Django and the database are online, but Redis is unreachable (mode: {health.execution_mode ?? 'celery'}). Async queuing and scheduled tasks require Redis.
+            </span>
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleRecheck}
+            disabled={checking}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--fc-border-strong)] bg-[var(--fc-card)] hover:bg-[var(--fc-elevated)] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3 h-3 ${checking ? 'animate-spin' : ''}`} />
+            <span>{checking ? 'Checking' : 'Retry'}</span>
+          </button>
+          <Link
+            to="/app/settings"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[var(--fc-text-muted)] hover:text-[var(--fc-text)] hover:bg-[var(--fc-elevated)] transition-colors whitespace-nowrap shrink-0"
+          >
+            <Settings className="w-3 h-3" />
+            <span>Settings</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const isBackendError = health.status === 'error';
 
   return (

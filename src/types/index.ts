@@ -119,12 +119,16 @@ export interface WorkflowExecutionRecord {
   workflow_name: string;
   workflow_version: number;
   trigger_type: string;
+  actor_type?: 'user' | 'schedule' | 'webhook' | 'system';
+  actor_email_snapshot?: string;
   status: ExecutionStatus;
+  cancel_requested?: boolean;
   started_at: string | null;
   finished_at: string | null;
   duration_ms: number | null;
   executed_node_count: number;
   error_summary: string | null;
+  final_output?: Record<string, unknown> | null;
   node_executions?: NodeExecutionRecord[];
   created_at: string;
 }
@@ -157,6 +161,9 @@ export interface WebhookEndpointRecord {
   mode: 'test' | 'production';
   is_active: boolean;
   has_secret: boolean;
+  require_timestamp?: boolean;
+  max_timestamp_skew_seconds?: number;
+  secret_rotated_at?: string | null;
   total_events: number;
   last_triggered_at: string | null;
   created_at: string;
@@ -179,8 +186,12 @@ export interface ScheduleRecord {
   cron_expression: string;
   timezone: string;
   is_enabled: boolean;
+  missed_run_policy?: 'skip' | 'run_once';
   next_run_at: string | null;
   last_run_at: string | null;
+  last_status?: string;
+  last_error?: string;
+  last_execution_id?: string | null;
   description: string;
   created_at: string;
 }
@@ -248,7 +259,7 @@ export interface UserProfile {
 }
 
 export interface BackendHealth {
-  status: 'ok' | 'error' | 'offline';
+  status: 'ok' | 'degraded' | 'error' | 'offline';
   httpStatus?: number;
   service?: string;
   version?: string;
@@ -258,10 +269,25 @@ export interface BackendHealth {
   gemini_configured?: boolean;
   gmail_configured?: boolean;
   redis_configured?: boolean;
+  redis_connected?: boolean;
   redis?: string;
   time_zone?: string;
   checkedAt: number;
   error?: string;
+}
+
+export interface SystemDiagnosticsRecord {
+  execution_mode: 'sync' | 'celery';
+  redis_connected: boolean;
+  redis: string;
+  celery_worker_available: boolean;
+  celery_worker_count: number;
+  celery_worker_status: string;
+  scheduler_supported: boolean;
+  enabled_schedules: number;
+  pending_executions: number;
+  running_executions: number;
+  time_zone: string;
 }
 
 export interface IntegrationStatusRecord {

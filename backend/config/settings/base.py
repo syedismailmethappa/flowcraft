@@ -3,12 +3,14 @@
 from datetime import timedelta
 import os
 from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
 import dj_database_url
 from corsheaders.defaults import default_headers
-from dotenv import load_dotenv
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-load_dotenv(BASE_DIR / ".env")
+from config.env import BACKEND_DIR, load_backend_env, resolve_execution_mode_and_broker, validate_redis_url
+
+BASE_DIR = BACKEND_DIR
+load_backend_env()
 
 
 def env_bool(name: str, default: bool = False) -> bool:
@@ -143,7 +145,12 @@ CORS_ALLOWED_ORIGINS = env_origins(
     "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173",
 )
 CORS_ALLOW_CREDENTIALS = True
-CORS_ALLOW_HEADERS = (*default_headers, "idempotency-key", "x-flowcraft-signature")
+CORS_ALLOW_HEADERS = (
+    *default_headers,
+    "idempotency-key",
+    "x-flowcraft-signature",
+    "x-flowcraft-timestamp",
+)
 CSRF_TRUSTED_ORIGINS = env_origins(
     "CSRF_TRUSTED_ORIGINS",
     "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173",
@@ -196,24 +203,46 @@ SPECTACULAR_SETTINGS = {
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@flowcraft.local")
 
+# Security & engine bounds
+FIELD_ENCRYPTION_KEY = os.getenv("FIELD_ENCRYPTION_KEY", "").strip()
+HTTP_DEV_ALLOWLIST = [item.lower() for item in env_list("HTTP_DEV_ALLOWLIST", "")]
+MAX_WORKFLOW_NODES = int(os.getenv("MAX_WORKFLOW_NODES", "100"))
+MAX_PAYLOAD_BYTES = int(os.getenv("MAX_PAYLOAD_BYTES", "1048576"))
+MAX_EXECUTION_TIMEOUT_SECONDS = int(os.getenv("MAX_EXECUTION_TIMEOUT_SECONDS", "120"))
+
 # Redis / Celery / Channels
 REDIS_URL = os.getenv("REDIS_URL", "").strip()
-EXECUTION_MODE = os.getenv("EXECUTION_MODE", "sync").strip().lower()
-if EXECUTION_MODE not in {"sync", "celery"}:
-    EXECUTION_MODE = "sync"
+try:
+    EXECUTION_MODE, CELERY_BROKER_URL, CELERY_RESULT_BACKEND = resolve_execution_mode_and_broker(
+        raw_mode=os.getenv("EXECUTION_MODE", "sync"),
+        redis_url=REDIS_URL,
+        default_mode="sync",
+    )
+except ValueError as exc:
+    raise ImproperlyConfigured(str(exc)) from exc
 
-CELERY_BROKER_URL = REDIS_URL or "memory://"
-CELERY_RESULT_BACKEND = REDIS_URL or "cache+memory://"
 CELERY_TIMEZONE = TIME_ZONE
+CELERY_ENABLE_UTC = True
 CELERY_TASK_ALWAYS_EAGER = EXECUTION_MODE == "sync"
+CELERY_TASK_EAGER_PROPAGATES = False
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = False
+CELERY_TASK_TIME_LIMIT = MAX_EXECUTION_TIMEOUT_SECONDS + 30
+CELERY_TASK_SOFT_TIME_LIMIT = MAX_EXECUTION_TIMEOUT_SECONDS
+CELERY_RESULT_EXPIRES = 3600
 CELERY_BEAT_SCHEDULE = {
     "dispatch-due-schedules-every-minute": {
         "task": "apps.schedules.tasks.dispatch_due_schedules",
         "schedule": 60.0,
     },
+    "recover-stale-executions-every-5-minutes": {
+        "task": "apps.executions.tasks.recover_stale_executions",
+        "schedule": 300.0,
+    },
 }
 
-if REDIS_URL:
+if validate_redis_url(REDIS_URL):
     CHANNEL_LAYERS = {
         "default": {
             "BACKEND": "channels_redis.core.RedisChannelLayer",
@@ -226,13 +255,6 @@ else:
             "BACKEND": "channels.layers.InMemoryChannelLayer",
         }
     }
-
-# Security & engine bounds
-FIELD_ENCRYPTION_KEY = os.getenv("FIELD_ENCRYPTION_KEY", "").strip()
-HTTP_DEV_ALLOWLIST = [item.lower() for item in env_list("HTTP_DEV_ALLOWLIST", "")]
-MAX_WORKFLOW_NODES = int(os.getenv("MAX_WORKFLOW_NODES", "100"))
-MAX_PAYLOAD_BYTES = int(os.getenv("MAX_PAYLOAD_BYTES", "1048576"))
-MAX_EXECUTION_TIMEOUT_SECONDS = int(os.getenv("MAX_EXECUTION_TIMEOUT_SECONDS", "120"))
 
 # External integrations (optional; non-AI workflows work without them)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()

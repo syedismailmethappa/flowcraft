@@ -7,7 +7,7 @@ import { useAppStore } from '../stores/appStore';
 export function ActivityPage() {
   const health = useAppStore((s) => s.backendHealth);
   const accessToken = useAppStore((s) => s.accessToken);
-  const isConnected = health.status === 'ok' && Boolean(accessToken);
+  const isConnected = (health.status === 'ok' || health.status === 'degraded') && Boolean(accessToken);
 
   const query = useQuery({
     queryKey: ['activity'],

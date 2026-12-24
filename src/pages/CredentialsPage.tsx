@@ -18,7 +18,7 @@ export function CredentialsPage() {
   const health = useAppStore((s) => s.backendHealth);
   const accessToken = useAppStore((s) => s.accessToken);
   const pushToast = useAppStore((s) => s.pushToast);
-  const isConnected = health.status === 'ok' && Boolean(accessToken);
+  const isConnected = (health.status === 'ok' || health.status === 'degraded') && Boolean(accessToken);
   const qc = useQueryClient();
 
   const [createOpen, setCreateOpen] = useState(false);

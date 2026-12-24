@@ -14,14 +14,19 @@ export function ExecutionsPage() {
   const health = useAppStore((s) => s.backendHealth);
   const accessToken = useAppStore((s) => s.accessToken);
   const pushToast = useAppStore((s) => s.pushToast);
-  const isConnected = health.status === 'ok' && Boolean(accessToken);
+  const isConnected = (health.status === 'ok' || health.status === 'degraded') && Boolean(accessToken);
   const qc = useQueryClient();
 
   const listQuery = useQuery({
     queryKey: ['executions', statusFilter],
     queryFn: () => executionApi.list(statusFilter === 'all' ? undefined : { status: statusFilter }),
     enabled: isConnected,
-    refetchInterval: isConnected ? 5000 : false,
+    refetchInterval: (query) => {
+      if (!isConnected || query.state.error) return false;
+      const items = query.state.data ?? [];
+      const hasActive = items.some((ex) => ex.status === 'pending' || ex.status === 'running');
+      return hasActive ? 2000 : 10000;
+    },
   });
 
   const selectedId = params.get('id');
@@ -29,6 +34,11 @@ export function ExecutionsPage() {
     queryKey: ['execution-detail', selectedId],
     queryFn: () => executionApi.get(selectedId!),
     enabled: isConnected && Boolean(selectedId),
+    refetchInterval: (query) => {
+      if (!isConnected || !selectedId || query.state.error) return false;
+      const st = query.state.data?.status;
+      return st === 'pending' || st === 'running' ? 1500 : false;
+    },
   });
 
   const cancelMut = useMutation({

@@ -103,6 +103,10 @@ def _call_gemini(
             cfg_kwargs["response_mime_type"] = "application/json"
             if json_schema:
                 cfg_kwargs["response_schema"] = json_schema
+        timeout_s = max(5, min(int(getattr(settings, "MAX_EXECUTION_TIMEOUT_SECONDS", 60)), 120))
+        http_opts_cls = getattr(types, "HttpOptions", None)
+        if http_opts_cls is not None:
+            cfg_kwargs["http_options"] = http_opts_cls(timeout=timeout_s * 1000)
 
         # Never log API keys or credentials; log resolved model identifier with repr() for diagnostics.
         logger.info("Executing Gemini node_id=%r model=%r", meta.get("node_id"), model)
@@ -131,8 +135,14 @@ def _call_gemini(
             (getattr(exc, attr) for attr in ("code", "status_code") if isinstance(getattr(exc, attr, None), int)),
             None,
         )
+        if isinstance(exc, TimeoutError) or "TIMEOUT" in upper or "TIMED OUT" in upper or "DEADLINE_EXCEEDED" in upper:
+            raise RuntimeError(
+                f"Gemini request timed out for model {model!r}. Please retry or simplify the prompt."
+            ) from exc
         if exc_code == 429 or re.search(r"\b429\b", msg) or "RESOURCE_EXHAUSTED" in upper:
-            raise RuntimeError("Gemini quota exhausted or rate limit hit. Retry later or check billing.") from exc
+            raise GeminiNonRetryableError(
+                "Gemini quota exhausted or rate limit reached (HTTP 429). Retry later or check usage limits."
+            ) from exc
         if (
             exc_code in {401, 403}
             or re.search(r"\b(?:401|403)\b", msg)

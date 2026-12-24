@@ -29,7 +29,7 @@ export function OverviewPage() {
   const health = useAppStore((s) => s.backendHealth);
   const accessToken = useAppStore((s) => s.accessToken);
   const localDrafts = useAppStore((s) => s.localDrafts);
-  const isConnected = health.status === 'ok' && Boolean(accessToken);
+  const isConnected = (health.status === 'ok' || health.status === 'degraded') && Boolean(accessToken);
 
   const statsQuery = useQuery({
     queryKey: ['dashboard-stats'],
@@ -325,9 +325,11 @@ export function OverviewPage() {
                 <dd className="font-mono-tabular text-[var(--fc-text)]">
                   {health.status === 'ok'
                     ? 'Connected'
-                    : health.status === 'error'
-                      ? `Error${health.httpStatus ? ` (HTTP ${health.httpStatus})` : ''}`
-                      : 'Offline (Preview Mode)'}
+                    : health.status === 'degraded'
+                      ? 'Degraded (Redis unreachable)'
+                      : health.status === 'error'
+                        ? `Error${health.httpStatus ? ` (HTTP ${health.httpStatus})` : ''}`
+                        : 'Offline (Preview Mode)'}
                 </dd>
               </div>
               <div className="flex justify-between py-1.5 border-b border-[var(--fc-border)]">

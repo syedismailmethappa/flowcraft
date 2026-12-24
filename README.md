@@ -2,60 +2,74 @@
 
 **Connect anything. Automate everything.**
 
-FlowCraft AI is a visual AI workflow automation platform built with a **React 19 + TypeScript + Vite + React Flow (`@xyflow/react`)** frontend and a **Python 3.12 + Django 5.2 LTS + DRF + Channels + Celery** backend.
+FlowCraft AI is a visual AI workflow automation platform built with a **React 19 + TypeScript + Vite + React Flow (`@xyflow/react`)** frontend and a **Python 3.12+ + Django 5.2 LTS + DRF + Channels + Celery** backend.
 
 ## Repository Layout
 
-- `/` — Frontend React SPA (intentionally kept at repository root for smooth Vite dev/build tooling and AI Studio compatibility).
-- `/backend/` — Django 5.2 LTS API, split settings (`base`, `local`, `production`, `testing`), Channels ASGI app, Celery tasks, 34-node Python DAG execution engine, and pytest suite.
-- `/scripts/` — Idempotent Windows 11 PowerShell setup, secret generation, startup, and test scripts.
-- `/docs/` — Complete setup, Render deployment, Gemini, Gmail OAuth2, environment variables, testing, and troubleshooting guides.
+- `/` — Frontend React SPA (intentionally kept at repository root for Vite dev/build tooling).
+- `/backend/` — Django 5.2 LTS API, split settings (`base`, `local`, `production`, `testing`), permanent `backend/.env` loader (`config/env.py`), Channels ASGI app, Celery worker & Beat tasks, 34-node Python DAG execution engine, and pytest suite.
+- `/scripts/` — Windows PowerShell 5.1+ setup, startup (`start-all.ps1`, `stop-all.ps1`, `check-health.ps1`), secret generation, and test scripts.
+- `/docs/` — Setup, environment variables, Render deployment, Gemini, Gmail OAuth2, testing, and troubleshooting guides.
 - `/render.yaml` — Free-tier Render Blueprint (`flowcraft-web`, `flowcraft-api`, `flowcraft-db`).
-- `/docker-compose.yml` — Optional full local stack with PostgreSQL 16, Redis 7, Django ASGI (`uvicorn`), Celery worker, and Celery Beat.
 
-## Quick Start (Windows 11, Zero Cost)
+## Quick Start (Windows 11)
 
+First-time setup:
 ```powershell
 .\scripts\setup-windows.ps1
 ```
 
-Then open two PowerShell terminals:
-
+**Option A — Sync Mode (Zero extra services, SQLite):**
 ```powershell
-# Terminal 1 — Django Backend (http://127.0.0.1:8000)
-.\scripts\start-backend.ps1
-
-# Terminal 2 — React Frontend (http://localhost:3000)
-.\scripts\start-frontend.ps1
+.\scripts\start-all.ps1 -Mode sync
 ```
 
-Core workflows (including Manual Trigger, Set Data, Text Formatter, Code/Expression, Conditional Branch, Console Email, and Inbound Webhooks) work locally with **SQLite + `EXECUTION_MODE=sync`** and zero paid API keys.
+**Option B — Celery Mode (Windows 11 + Ubuntu WSL2 with Redis, Worker & Beat):**
+```powershell
+.\scripts\start-all.ps1 -Mode celery
+```
+
+Check health or stop managed services:
+```powershell
+.\scripts\check-health.ps1
+.\scripts\stop-all.ps1
+```
+
+Or run manually in separate terminals:
+```powershell
+.\scripts\start-backend.ps1
+.\scripts\start-frontend.ps1
+# Optional (when EXECUTION_MODE=celery and Redis is running):
+.\scripts\start-worker.ps1
+.\scripts\start-scheduler.ps1
+```
 
 ## Execution Modes
 
-- `EXECUTION_MODE=sync` (default local & free-tier Render): Workflows run synchronously inside the Django request cycle. No Redis or Celery worker required. Cron schedules are saved disabled and cannot be enabled until Celery is active.
-- `EXECUTION_MODE=celery` (optional local/Docker/paid Render): Dispatches async executions and cron schedules via Redis + Celery worker + Celery Beat.
+- `EXECUTION_MODE=sync` (default local & free-tier Render): Workflows run synchronously inside the Django request cycle. No Redis or Celery worker required. Cron schedules are disabled in sync mode.
+- `EXECUTION_MODE=celery` (recommended with WSL2/Redis/paid Render): Dispatches async executions and cron schedules via Redis + Celery worker + Celery Beat. Django and Celery **refuse to fall back to `memory://`** when `EXECUTION_MODE=celery` lacks a valid `redis://` or `rediss://` `REDIS_URL`.
 
-## Key Capabilities
+## Key Capabilities & Hardening
 
-- **34 visual workflow nodes** across triggers, Gemini AI, logic, data transformation, communication, HTTP (SSRF-protected), and utilities.
-- **12 starter workflow templates** seeded via `python manage.py seed_templates`.
-- **Workspace isolation & JWT auth** with in-memory access tokens on the frontend and Fernet-encrypted credentials vault on the backend.
-- **Real Test Connection checks** for Google Gemini API and Gmail OAuth2 (zero email sending, zero secret leaks).
-- **Upgraded health check** at `GET /api/health/` returning real database connectivity (HTTP 503 when unavailable), execution mode, and boolean integration flags without exposing secrets.
+- **34 visual workflow nodes** and **12 starter workflow templates** (`python manage.py seed_templates`).
+- **Permanent cwd-independent `backend/.env` loading** across Django (`manage.py`, `asgi.py`, `wsgi.py`), Celery Worker, and Celery Beat (OS env vars always win; skipped in production).
+- **Execution authorization & reliability:** Persists `initiated_by`/`actor_type`, re-validates active workspace membership inside Celery workers, enqueues via `transaction.on_commit`, claims executions atomically to prevent duplicate runs, tracks live `running` node status, supports safe cancellation, and recovers stale runs.
+- **Strict Gmail & email validation:** Static and runtime validation rejects empty addresses, unresolved `{{...}}` templates, multiple recipients, malformed emails, and CR/LF header injection; marks auth/header errors non-retryable without exposing OAuth tokens.
+- **Hardened inbound webhooks:** Constant-time HMAC-SHA256 verification on raw request bodies (`sha256=` prefix supported), optional `X-FlowCraft-Timestamp` replay protection, secret rotation with a 1-hour grace window, payload size limits, rate limits, workspace isolation, and redacted logs.
+- **Resilient schedules & Gemini nodes:** 5-part cron + IANA timezone validation (including `Asia/Kolkata`), atomic slot claiming, `skip`/`run_once` missed-run policies, model label/value separation, bounded HTTP timeouts, and non-retryable HTTP 429 quota errors.
+- **Health & diagnostics:** `GET /api/health/` reports database engine, execution mode, Redis configured/connected status, Gemini/Gmail flags, version, and timezone. Authenticated `GET /api/v1/system/diagnostics/` reports Celery worker and scheduler status.
 
 ## Documentation
 
-- [Windows 11 Setup Guide](docs/SETUP_WINDOWS.md)
+- [Windows 11 + WSL2 Setup Guide](docs/SETUP_WINDOWS.md)
+- [Environment Variables Reference](docs/ENVIRONMENT_VARIABLES.md)
 - [Render Free-Tier Deployment Guide](docs/RENDER_DEPLOYMENT.md)
 - [Google Gemini API Setup](docs/GEMINI_SETUP.md)
 - [Gmail API OAuth2 Setup](docs/GMAIL_SETUP.md)
-- [Environment Variables Reference](docs/ENVIRONMENT_VARIABLES.md)
 - [Testing & Verification Guide](docs/TESTING.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 ## Important Notes
 
-- Do **not** commit `backend/.env`, `db.sqlite3`, OAuth JSON exports, or `node_modules/`.
-- Generate and commit Django migration files from your local Python environment before deploying to Render (`python manage.py makemigrations`).
-- Always preserve `FIELD_ENCRYPTION_KEY` once credentials are stored in the database; rotating it without re-encryption makes existing encrypted credentials unreadable.
+- Never commit `backend/.env`, `db.sqlite3`, `*.backup*` files, `.flowcraft-pids/`, OAuth JSON exports, or `node_modules/`.
+- Always preserve `FIELD_ENCRYPTION_KEY` once credentials are stored in the database.

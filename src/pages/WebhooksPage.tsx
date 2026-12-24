@@ -11,13 +11,14 @@ export function WebhooksPage() {
   const accessToken = useAppStore((s) => s.accessToken);
   const apiOrigin = useAppStore((s) => s.apiOrigin);
   const pushToast = useAppStore((s) => s.pushToast);
-  const isConnected = health.status === 'ok' && Boolean(accessToken);
+  const isConnected = (health.status === 'ok' || health.status === 'degraded') && Boolean(accessToken);
   const qc = useQueryClient();
 
   const [open, setOpen] = useState(false);
   const [workflowId, setWorkflowId] = useState('');
   const [mode, setMode] = useState<'test' | 'production'>('test');
   const [secret, setSecret] = useState('');
+  const [rotatedSecret, setRotatedSecret] = useState<string | null>(null);
 
   const hooksQuery = useQuery({
     queryKey: ['webhooks'],
@@ -42,6 +43,16 @@ export function WebhooksPage() {
     onError: (err) => pushToast({ title: 'Create failed', description: extractApiError(err), variant: 'error' }),
   });
 
+  const rotateMut = useMutation({
+    mutationFn: (id: string) => webhookApi.rotateSecret(id),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['webhooks'] });
+      setRotatedSecret(res.secret);
+      pushToast({ title: 'Webhook secret rotated', description: 'Copy it now; it will not be shown again.', variant: 'success' });
+    },
+    onError: (err) => pushToast({ title: 'Rotate failed', description: extractApiError(err), variant: 'error' }),
+  });
+
   const deleteMut = useMutation({
     mutationFn: (id: string) => webhookApi.remove(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['webhooks'] }),
@@ -53,7 +64,15 @@ export function WebhooksPage() {
   };
 
   const sampleUrl = `${apiOrigin}/api/v1/webhooks/wh_example_id/`;
-  const psSnippet = `Invoke-RestMethod -Method Post -Uri "${sampleUrl}" -ContentType "application/json" -Body '{"name":"Ada","email":"ada@example.local"}'`;
+  const psSnippet = `$url = "${sampleUrl}"
+$secret = "YOUR_WEBHOOK_SECRET"
+$body = '{"name":"Ada","email":"ada@example.local"}'
+$ts = [int][double]::Parse((Get-Date -UFormat %s))
+$hmac = New-Object System.Security.Cryptography.HMACSHA256
+$hmac.Key = [Text.Encoding]::UTF8.GetBytes($secret)
+$sig = ($hmac.ComputeHash([Text.Encoding]::UTF8.GetBytes("$ts.$body")) | ForEach-Object { $_.ToString("x2") }) -join ""
+# Valid signed request (returns 200)
+Invoke-RestMethod -Method Post -Uri $url -ContentType "application/json" -Headers @{ "X-FlowCraft-Signature" = "sha256=$sig"; "X-FlowCraft-Timestamp" = "$ts"; "Idempotency-Key" = "test-001" } -Body $body`;
 
   return (
     <DashboardLayout title="Webhooks">
@@ -129,6 +148,13 @@ export function WebhooksPage() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => rotateMut.mutate(wh.id)}
+                    className="px-3 py-1.5 rounded-lg border border-[var(--fc-border-strong)] text-xs"
+                  >
+                    Rotate Secret
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => deleteMut.mutate(wh.id)}
                     className="p-2 rounded-lg text-[#DC2626] dark:text-[#EF4444] hover:bg-[var(--fc-elevated)]"
                     aria-label="Delete webhook"
@@ -175,6 +201,28 @@ export function WebhooksPage() {
             <button type="submit" className="px-4 py-2 rounded-lg bg-[#8B5CF6] text-white text-xs font-medium">Create</button>
           </div>
         </form>
+      </Modal>
+      <Modal open={Boolean(rotatedSecret)} onClose={() => setRotatedSecret(null)} title="New Webhook Secret">
+        <div className="space-y-4">
+          <p className="text-xs text-[var(--fc-text-muted)]">
+            Copy and save this HMAC-SHA256 signing secret now. It will not be displayed again. The previous secret remains valid for a 1-hour rotation grace period.
+          </p>
+          <pre className="p-3 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border)] font-mono-tabular text-xs break-all">
+            {rotatedSecret}
+          </pre>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => rotatedSecret && copyText(rotatedSecret, 'webhook secret')}
+              className="px-4 py-2 rounded-lg bg-[#8B5CF6] text-white text-xs font-medium"
+            >
+              Copy Secret
+            </button>
+            <button type="button" onClick={() => setRotatedSecret(null)} className="px-4 py-2 rounded-lg border border-[var(--fc-border-strong)] text-xs">
+              Done
+            </button>
+          </div>
+        </div>
       </Modal>
     </DashboardLayout>
   );

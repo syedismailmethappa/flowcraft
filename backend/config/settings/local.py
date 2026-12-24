@@ -26,10 +26,8 @@ _LOCAL_DEV_ORIGINS = [
 CORS_ALLOWED_ORIGINS = list(dict.fromkeys([*CORS_ALLOWED_ORIGINS, *_LOCAL_DEV_ORIGINS]))  # noqa: F405
 CSRF_TRUSTED_ORIGINS = list(dict.fromkeys([*CSRF_TRUSTED_ORIGINS, *_LOCAL_DEV_ORIGINS]))  # noqa: F405
 
-EXECUTION_MODE = os.getenv("EXECUTION_MODE", "sync").strip().lower()
-if EXECUTION_MODE not in {"sync", "celery"}:
-    EXECUTION_MODE = "sync"
-CELERY_TASK_ALWAYS_EAGER = EXECUTION_MODE == "sync"
+# EXECUTION_MODE, CELERY_BROKER_URL, CELERY_RESULT_BACKEND, and CELERY_TASK_ALWAYS_EAGER
+# are validated fail-closed in base.py (no silent memory:// fallback in Celery mode).
 
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 SECURE_SSL_REDIRECT = False

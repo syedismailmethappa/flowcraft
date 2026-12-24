@@ -25,6 +25,10 @@ SENSITIVE_KEYS = {
     "client_secret",
     "credential",
     "x-api-key",
+    "x-flowcraft-signature",
+    "webhook_secret",
+    "encrypted_secret",
+    "previous_encrypted_secret",
 }
 
 

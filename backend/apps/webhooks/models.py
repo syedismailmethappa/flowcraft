@@ -9,6 +9,10 @@ def generate_public_webhook_id() -> str:
     return f"wh_{secrets.token_urlsafe(16)}"
 
 
+def generate_webhook_secret() -> str:
+    return f"whsec_{secrets.token_urlsafe(32)}"
+
+
 class WebhookEndpoint(models.Model):
     MODE_CHOICES = [("test", "Test"), ("production", "Production")]
 
@@ -19,6 +23,10 @@ class WebhookEndpoint(models.Model):
     mode = models.CharField(max_length=20, choices=MODE_CHOICES, default="test")
     is_active = models.BooleanField(default=True)
     encrypted_secret = models.TextField(blank=True)
+    previous_encrypted_secret = models.TextField(blank=True)
+    secret_rotated_at = models.DateTimeField(null=True, blank=True)
+    require_timestamp = models.BooleanField(default=False)
+    max_timestamp_skew_seconds = models.PositiveIntegerField(default=300)
     total_events = models.PositiveIntegerField(default=0)
     last_triggered_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

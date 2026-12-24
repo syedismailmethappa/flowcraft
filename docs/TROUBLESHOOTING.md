@@ -6,33 +6,58 @@ Run for the current terminal session:
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 ```
 
-## 2. `npm install` fails with `ERESOLVE` on `esbuild`
-`package.json` already pins `esbuild` to `^0.28.0` to match Vite 8. Delete `node_modules` and retry `npm ci`.
+## 2. `ImproperlyConfigured: EXECUTION_MODE=celery requires a valid REDIS_URL`
+FlowCraft refuses to silently fall back to `memory://` in Celery mode. Either:
+- Configure `REDIS_URL=redis://127.0.0.1:6379/0` in `backend\.env` and start Redis in WSL2 (`.\scripts\start-all.ps1 -Mode celery`), **or**
+- Use sync mode (`EXECUTION_MODE=sync` in `backend\.env` or `.\scripts\start-all.ps1 -Mode sync`).
 
-## 3. Production Django refuses to boot with `ImproperlyConfigured`
-`config.settings.production` intentionally enforces:
-- Strong `DJANGO_SECRET_KEY` (32+ chars)
-- Valid Fernet `FIELD_ENCRYPTION_KEY`
-- PostgreSQL `DATABASE_URL` (`postgres://` or `postgresql://`)
-Generate keys with `.\scripts\generate-secrets.ps1` and set them in Render Environment Variables.
+## 3. `/api/health/` returns `"status": "degraded"`
+Django and the database are online, but Redis could not be reached within the health check timeout while `EXECUTION_MODE=celery`.
+- Check Redis inside WSL2: `wsl -e redis-cli ping` (expect `PONG`).
+- Restart via `.\scripts\stop-all.ps1` and `.\scripts\start-all.ps1 -Mode celery`.
+- Inspect logs under `.flowcraft-pids\logs\`.
 
-## 4. `InvalidToken` when decrypting Credentials Vault records
-This happens if `FIELD_ENCRYPTION_KEY` changed after credentials were saved. Restore the original key, or delete and recreate the affected credentials.
+## 4. `backend/.env` changes don't seem to apply
+- `config/env.py` loads `backend/.env` with `override=False`, so **OS/terminal environment variables take precedence**. Check `Get-ChildItem Env:` in PowerShell or `env | grep -E 'EXECUTION_MODE|REDIS_URL|GEMINI'` in WSL2 and clear stale shell exports.
+- In production (`DJANGO_SETTINGS_MODULE=config.settings.production`), `.env` is intentionally ignored.
 
-## 5. `GET /api/health/` returns HTTP `503`
-The database check (`SELECT 1`) failed. Verify `DATABASE_URL`, `DB_SSL_REQUIRE` (`True` on Render, `False` in local Docker Compose), and that PostgreSQL is running.
+## 5. Celery worker runs an execution that immediately fails with authorization error
+By design, Celery re-validates that the execution's `initiated_by` user is still active and belongs to the target workspace before running. If a user was deleted, deactivated, or removed from the workspace after queuing, the task fails safely without escalating privileges.
 
-## 6. Schedules cannot be enabled
-When `EXECUTION_MODE=sync`, Django rejects `is_enabled=true` on schedules because Celery Beat is not running. Start Redis, Celery worker, and Celery Beat, then switch `EXECUTION_MODE=celery`.
+## 6. Frontend stays stuck on `pending` or `running`
+- Check Celery worker status via `GET /api/v1/system/diagnostics/` or inspect `.flowcraft-pids\logs\worker.err.log`.
+- Confirm both Django and Celery Worker share the same `REDIS_URL` and database (`backend/db.sqlite3`).
+- Stale executions left in `pending`/`running` after a worker crash are automatically recovered by the periodic `recover-stale-executions-every-5-minutes` Celery Beat task.
 
-## 7. Gmail OAuth2 returns `invalid_grant`
-If the Google OAuth consent screen is in **Testing** mode, refresh tokens expire after 7 days. Re-generate a refresh token in OAuth Playground and update `GOOGLE_GMAIL_REFRESH_TOKEN`.
+## 7. Gmail Send fails with `Invalid To header` or validation error
+FlowCraft validates `to` and `reply_to` both statically in the editor and at runtime:
+- Only a single valid email address is allowed (no comma/semicolon lists, no angle brackets).
+- Template placeholders like `{{email}}` must resolve to a valid email address at runtime.
+- CR/LF/NUL characters are blocked to prevent header injection.
+- Validation, `invalid_grant`, and auth (401/403) errors are marked non-retryable so duplicate emails are never sent.
 
-## 8. CORS errors from deployed Render frontend
-Ensure `flowcraft-api` has:
-- `CORS_ALLOWED_ORIGINS=https://<your-flowcraft-web>.onrender.com` (no trailing slash)
-- `CSRF_TRUSTED_ORIGINS=https://<your-flowcraft-web>.onrender.com` (no trailing slash)
-And ensure `flowcraft-web` was rebuilt after setting `VITE_API_ORIGIN=https://<your-flowcraft-api>.onrender.com`.
+## 8. Gmail OAuth2 returns `invalid_grant`
+If your Google OAuth consent screen is in **Testing** mode, refresh tokens expire after 7 days. Re-generate a refresh token and update `GOOGLE_GMAIL_REFRESH_TOKEN` in `backend\.env` (or Credentials Vault).
 
-## 9. `flowcraft-web` fails to find `package.json` on Render
-Confirm `rootDir: .` in `render.yaml` / Render service settings (the Vite app lives at repository root, not `/frontend/`).
+## 9. Gemini returns HTTP `429` / `RESOURCE_EXHAUSTED` or model format error
+- HTTP `429` quota errors are non-retryable—wait for your quota window or switch to a model with available quota.
+- Ensure the node stores a valid model ID (e.g., `gemini-3.5-flash-lite`) or empty string `""` (uses `GEMINI_DEFAULT_MODEL`), never a display label like `"Gemini 3.5 Flash Lite"`.
+
+## 10. Webhook returns HTTP `401` / `403`
+- Compute HMAC-SHA256 over the **exact raw UTF-8 request body** (whitespace matters).
+- Send `X-FlowCraft-Signature` as lowercase hex or `sha256=<hex>`.
+- If `require_timestamp` is enabled, include `X-FlowCraft-Timestamp` (within `max_timestamp_skew_seconds`, default 300s) and sign `<timestamp>.<raw_body>`.
+- After rotating a webhook secret, the old secret remains valid for 1 hour (grace window).
+
+## 11. Schedules cannot be enabled or don't fire
+- When `EXECUTION_MODE=sync`, schedules are intentionally disabled. Switch to `.\scripts\start-all.ps1 -Mode celery`.
+- Confirm Celery Beat is running (`.flowcraft-pids\logs\beat.err.log`) and the timezone is a valid IANA name (e.g., `Asia/Kolkata`).
+
+## 12. Production Django refuses to boot with `ImproperlyConfigured`
+`config.settings.production` requires a strong `DJANGO_SECRET_KEY` (32+ chars), a valid Fernet `FIELD_ENCRYPTION_KEY`, and a PostgreSQL `DATABASE_URL`.
+
+## 13. `InvalidToken` when decrypting Credentials Vault records or webhook secrets
+`FIELD_ENCRYPTION_KEY` changed after records were saved. Restore the original key from backup.
+
+## 14. CORS errors from deployed Render frontend
+Ensure `flowcraft-api` sets `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` to `https://<your-flowcraft-web>.onrender.com` (no trailing slash), and rebuild `flowcraft-web` after setting `VITE_API_ORIGIN`.

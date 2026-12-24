@@ -83,7 +83,7 @@ export function IntegrationsPage() {
   const health = useAppStore((s) => s.backendHealth);
   const accessToken = useAppStore((s) => s.accessToken);
   const pushToast = useAppStore((s) => s.pushToast);
-  const isConnected = health.status === 'ok' && Boolean(accessToken);
+  const isConnected = (health.status === 'ok' || health.status === 'degraded') && Boolean(accessToken);
 
   const [testResults, setTestResults] = useState<Record<string, { ok: boolean; detail: string }>>({});
   const [testingKey, setTestingKey] = useState<string | null>(null);
@@ -121,7 +121,7 @@ export function IntegrationsPage() {
         <div>
           <h2 className="text-xl font-semibold text-[var(--fc-text)]">Integrations</h2>
           <p className="text-sm text-[var(--fc-text-muted)] mt-1">
-            {health.status === 'ok'
+            {health.status === 'ok' || health.status === 'degraded'
               ? 'All integration handlers run server-side inside your Django backend.'
               : 'Preview catalog of backend integrations available when Django is running locally.'}
           </p>

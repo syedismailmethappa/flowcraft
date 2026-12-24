@@ -37,6 +37,7 @@ class WorkflowSerializer(serializers.ModelSerializer):
         if not request or not getattr(request, "user", None) or not request.user.is_authenticated:
             return nodes
 
+        from apps.common.email_validation import validate_email_address
         from apps.common.workspace import get_user_workspace
         from apps.credentials.models import Credential
         from apps.integrations.services import normalize_gemini_model
@@ -59,6 +60,28 @@ class WorkflowSerializer(serializers.ModelSerializer):
                     config["model"] = normalize_gemini_model(config.get("model"), allow_empty=True)
                 except ValueError as exc:
                     raise serializers.ValidationError(f'Node "{label}": {exc}') from exc
+
+            if node_type in {"gmail_send", "console_email"} and isinstance(config, dict):
+                if "to" in config:
+                    try:
+                        validate_email_address(
+                            config.get("to"),
+                            field_name="Recipient email (To)",
+                            allow_empty=False,
+                            allow_template=True,
+                        )
+                    except ValueError as exc:
+                        raise serializers.ValidationError(f'Node "{label}": {exc}') from exc
+                if node_type == "gmail_send" and config.get("reply_to"):
+                    try:
+                        validate_email_address(
+                            config.get("reply_to"),
+                            field_name="Reply-To email",
+                            allow_empty=True,
+                            allow_template=True,
+                        )
+                    except ValueError as exc:
+                        raise serializers.ValidationError(f'Node "{label}": {exc}') from exc
 
             cred_id = str(config.get("credential_id") or "").strip() if isinstance(config, dict) else ""
             if not cred_id:

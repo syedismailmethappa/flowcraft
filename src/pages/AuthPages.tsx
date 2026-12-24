@@ -35,14 +35,18 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: str
               <ServerOff className="w-4 h-4 text-[#B45309] dark:text-[#F59E0B] shrink-0 mt-0.5" />
               <div className="space-y-1.5 min-w-0 flex-1">
                 <p className="font-medium">
-                  {health.status === 'error'
-                    ? `Django backend error${health.httpStatus ? ` (HTTP ${health.httpStatus})` : ''}`
-                    : 'Django backend offline'}
+                  {health.status === 'degraded'
+                    ? 'Django online (degraded)'
+                    : health.status === 'error'
+                      ? `Django backend error${health.httpStatus ? ` (HTTP ${health.httpStatus})` : ''}`
+                      : 'Django backend offline'}
                 </p>
                 <p className="text-[var(--fc-text-muted)] break-words">
-                  {health.status === 'error'
-                    ? health.error
-                    : `Authentication requires the local Django server at ${apiOrigin}.`}
+                  {health.status === 'degraded'
+                    ? `Sign-in is available, but Redis is unreachable (${health.execution_mode ?? 'celery'} mode).`
+                    : health.status === 'error'
+                      ? health.error
+                      : `Authentication requires the local Django server at ${apiOrigin}.`}
                 </p>
                 <div className="flex flex-wrap items-center gap-3 pt-0.5">
                   <button
@@ -158,11 +162,11 @@ export function SignInPage() {
 
         <button
           type="submit"
-          disabled={loading || health.status !== 'ok'}
+          disabled={loading || (health.status !== 'ok' && health.status !== 'degraded')}
           className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-sm font-semibold transition-colors disabled:opacity-50"
         >
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-          <span>{health.status === 'ok' ? 'Sign In' : 'Backend Required to Sign In'}</span>
+          <span>{health.status === 'ok' || health.status === 'degraded' ? 'Sign In' : 'Backend Required to Sign In'}</span>
         </button>
 
         <p className="text-xs text-center text-[var(--fc-text-muted)] pt-2">
@@ -269,11 +273,11 @@ export function SignUpPage() {
         {success && <p className="text-xs text-[#16A34A] dark:text-[#22C55E]">{success}</p>}
         <button
           type="submit"
-          disabled={loading || health.status !== 'ok'}
+          disabled={loading || (health.status !== 'ok' && health.status !== 'degraded')}
           className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#8B5CF6] hover:bg-[#7C3AED] text-white text-sm font-semibold transition-colors disabled:opacity-50"
         >
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-          <span>{health.status === 'ok' ? 'Create Account' : 'Backend Required to Sign Up'}</span>
+          <span>{health.status === 'ok' || health.status === 'degraded' ? 'Create Account' : 'Backend Required to Sign Up'}</span>
         </button>
         <p className="text-xs text-center text-[var(--fc-text-muted)] pt-2">
           Already registered?{' '}
@@ -323,7 +327,7 @@ export function ForgotPasswordPage() {
         {message && <p className="text-xs text-[#16A34A] dark:text-[#22C55E]">{message}</p>}
         <button
           type="submit"
-          disabled={loading || health.status !== 'ok'}
+          disabled={loading || (health.status !== 'ok' && health.status !== 'degraded')}
           className="w-full py-2.5 rounded-lg bg-[#8B5CF6] text-white text-sm font-semibold disabled:opacity-50"
         >
           Send Reset Link
@@ -367,7 +371,7 @@ export function ResetPasswordPage() {
         <input type="password" minLength={10} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="New password (min 10 chars)" required className="w-full px-3.5 py-2 rounded-lg bg-[var(--fc-bg)] border border-[var(--fc-border-strong)] text-sm" />
         {error && <p className="text-xs text-[#DC2626] dark:text-[#EF4444]">{error}</p>}
         {message && <p className="text-xs text-[#16A34A] dark:text-[#22C55E]">{message}</p>}
-        <button type="submit" disabled={health.status !== 'ok'} className="w-full py-2.5 rounded-lg bg-[#8B5CF6] text-white text-sm font-semibold disabled:opacity-50">
+        <button type="submit" disabled={health.status !== 'ok' && health.status !== 'degraded'} className="w-full py-2.5 rounded-lg bg-[#8B5CF6] text-white text-sm font-semibold disabled:opacity-50">
           Confirm Reset
         </button>
       </form>
@@ -397,7 +401,7 @@ export function VerifyEmailPage() {
     <AuthShell title="Verify email" subtitle="Confirm your email address to complete account setup.">
       <p className="text-sm text-[var(--fc-text-muted)] mb-4">{status}</p>
       {error && <p className="text-xs text-[#DC2626] dark:text-[#EF4444] mb-4">{error}</p>}
-      <button type="button" onClick={handleVerify} disabled={health.status !== 'ok'} className="w-full py-2.5 rounded-lg bg-[#8B5CF6] text-white text-sm font-semibold disabled:opacity-50">
+      <button type="button" onClick={handleVerify} disabled={health.status !== 'ok' && health.status !== 'degraded'} className="w-full py-2.5 rounded-lg bg-[#8B5CF6] text-white text-sm font-semibold disabled:opacity-50">
         Verify Email Address
       </button>
     </AuthShell>

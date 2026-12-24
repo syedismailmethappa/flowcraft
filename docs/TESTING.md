@@ -13,7 +13,7 @@ npm run build
 ```powershell
 .\scripts\test-backend.ps1
 ```
-Equivalent manual commands:
+Equivalent manual commands (Windows or WSL2):
 ```powershell
 cd backend
 $env:DJANGO_SETTINGS_MODULE = "config.settings.testing"
@@ -22,49 +22,80 @@ $env:DJANGO_SETTINGS_MODULE = "config.settings.testing"
 .\.venv\Scripts\python.exe -m pytest -v
 ```
 
-### Health Check Endpoint
+### Health Check & Diagnostics
 ```powershell
-curl http://127.0.0.1:8000/api/health/
+.\scripts\check-health.ps1
+# Or directly:
+curl.exe http://127.0.0.1:8000/api/health/
 ```
-Verify response includes HTTP `200`, `"status": "ok"`, `"database": "connected"`, `"execution_mode": "sync"`, boolean `gemini_configured`, `gmail_configured`, `redis_configured`, and **zero secret values**.
+Verify `/api/health/` returns HTTP `200`, `"status": "ok"` (or `"degraded"` if `EXECUTION_MODE=celery` and Redis is unreachable), `"database": "connected"`, `"database_engine"`, `"execution_mode"`, `"redis_configured"`, `"redis_connected"`, `"redis"`, boolean `gemini_configured` and `gmail_configured`, `"version"`, `"timezone"`, and **zero secret values**.
 
-## End-to-End Test Workflows
+Authenticated diagnostics (requires JWT Bearer token):
+```powershell
+curl.exe -H "Authorization: Bearer YOUR_ACCESS_TOKEN" http://127.0.0.1:8000/api/v1/system/diagnostics/
+```
 
-### Test 1 — Zero-Key Local Workflow (Works with No API Keys)
-1. Register & log in at `http://localhost:3000`.
-2. Create a workflow with:
-   `Manual Trigger` -> `Set Data` -> `Text Formatter` -> `If Condition` -> `Email Notification (Console)`.
-3. Click **Save** and **Run Now**.
-4. Confirm execution succeeds, node outputs are populated in the Executions inspector, and the email prints to the Django terminal.
+## Webhook Security Testing (PowerShell — HMAC-SHA256)
 
-### Test 2 — Inbound Webhook Trigger
-1. Create a workflow with `Webhook Trigger` -> `Set Data`.
-2. Open **Webhooks**, create a webhook endpoint, copy its `POST /api/v1/webhooks/wh_.../` URL.
-3. Trigger from PowerShell:
-   ```powershell
-   Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/webhooks/wh_YOUR_ID/" -ContentType "application/json" -Body '{"customer":"Asha","plan":"pro"}'
-   ```
-4. Confirm execution appears in **Executions** with the payload preserved.
+FlowCraft verifies webhooks using:
+- Header `X-FlowCraft-Signature`: lowercase hex HMAC-SHA256 of the **exact raw UTF-8 request body** (accepts either raw hex or `sha256=<hex>`).
+- Optional Header `X-FlowCraft-Timestamp`: Unix epoch seconds (or ISO-8601). When `require_timestamp` is enabled on the webhook, the signed payload is `<timestamp>.<raw_body>` and timestamps older than `max_timestamp_skew_seconds` (default 300s) are rejected.
 
-### Test 3 — Workspace Isolation & Route Collision Check
-1. Fetch `GET /api/v1/webhooks/{uuid}/` and `DELETE /api/v1/webhooks/{uuid}/` using an authenticated JWT.
-2. Confirm requests reach the DRF router (not 405 from the webhook ingress view).
-3. Register a second user in a different workspace and verify neither user can read or delete the first user's workflows, credentials, or webhooks.
+### Valid Webhook Request (PowerShell 5.1+)
+```powershell
+$url = "http://127.0.0.1:8000/api/v1/webhooks/wh_YOUR_ID/"
+$secret = "YOUR_WEBHOOK_SECRET"
+$body = '{"customer":"Asha","plan":"pro"}'
+$timestamp = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds().ToString()
 
-### Test 4 — Google Gemini API Node (Requires `GEMINI_API_KEY`)
-1. Click **Test Connection** on **Integrations -> Google Gemini API**.
-2. Clone a Gemini starter template (e.g., AI Text Summarizer) and run it with sample text.
-3. Confirm real output is returned and stored in the execution record.
+# If require_timestamp is false, sign $body directly.
+# If require_timestamp is true, sign "$timestamp.$body".
+$toSign = $body
+$hmac = New-Object System.Security.Cryptography.HMACSHA256
+$hmac.Key = [System.Text.Encoding]::UTF8.GetBytes($secret)
+$sigBytes = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($toSign))
+$sig = "sha256=" + ([System.BitConverter]::ToString($sigBytes).Replace("-", "").ToLower())
 
-### Test 5 — Gmail API OAuth2 (Requires OAuth2 Env Vars or Vault Credential)
-1. Click **Test Connection** on **Integrations -> Gmail API (OAuth2)** — verifies token refresh without sending email.
-2. Run a workflow with `Gmail Send` addressed to your own test inbox and verify receipt.
+Invoke-RestMethod -Method Post -Uri $url `
+  -ContentType "application/json" `
+  -Headers @{
+    "X-FlowCraft-Signature" = $sig
+    "X-FlowCraft-Timestamp" = $timestamp
+    "X-Idempotency-Key"     = "test-evt-001"
+  } `
+  -Body $body
+```
 
-### Test 6 — SSRF Protection on HTTP Request Node
-1. Create a workflow with an `HTTP Request` node pointing to `http://127.0.0.1:8000/api/health/` or `http://169.254.169.254/`.
-2. Confirm the request is blocked unless explicitly allowlisted in local dev via `HTTP_DEV_ALLOWLIST`.
+### Invalid Signature Test (Expect HTTP `401` / `403`)
+```powershell
+try {
+  Invoke-RestMethod -Method Post -Uri $url `
+    -ContentType "application/json" `
+    -Headers @{ "X-FlowCraft-Signature" = "sha256=0000000000000000000000000000000000000000000000000000000000000000" } `
+    -Body $body
+} catch {
+  Write-Host ("Rejected as expected: HTTP {0}" -f $_.Exception.Response.StatusCode.value__) -ForegroundColor Green
+}
+```
 
-### Test 7 — Sync vs Celery Schedule Guard
-1. While `EXECUTION_MODE=sync`, open **Schedules** and create a schedule.
-2. Confirm the UI warns about sync mode and saves the schedule disabled (`is_enabled=false`).
-3. Confirm attempting to enable it via API returns a clear HTTP 400 validation message explaining Redis + Celery worker + Beat are required.
+### Secret Rotation Test
+1. Open **Webhooks** and click **Rotate Secret**.
+2. Copy the new one-time secret shown in the modal.
+3. For the next 1 hour (`SECRET_ROTATION_GRACE_SECONDS=3600`), both the new secret and the previous secret are accepted; after the grace window, only the new secret is accepted.
+
+## Scheduled Workflow Testing (Celery Mode Only)
+
+1. Start FlowCraft in Celery mode: `.\scripts\start-all.ps1 -Mode celery`.
+2. Confirm `.\scripts\check-health.ps1` shows `Exec Mode : celery` and `Redis : connected`.
+3. In **Schedules**, create a schedule with a 5-part cron expression (e.g., `*/2 * * * *`), IANA timezone `Asia/Kolkata`, and missed-run policy (`skip` or `run_once`).
+4. Confirm `next_run_at` updates, and after the trigger window passes, `last_run_at`, `last_status`, and `last_execution_id` update automatically.
+5. In **Executions**, confirm the run shows `actor_type: schedule` and runs with the creator's permissions (never elevated privileges).
+6. Stop and switch to sync mode (`.\scripts\start-all.ps1 -Mode sync`) and verify schedules cannot be enabled or dispatched in sync mode.
+
+## End-to-End Functional Tests
+
+1. **Zero-Key Workflow:** `Manual Trigger` -> `Set Data` -> `Text Formatter` -> `If Condition` -> `Email Notification (Console)`. Verify live polling progresses to `completed` and the console email prints in the Django log.
+2. **Gmail Validation:** Verify empty addresses, unresolved `{{missing}}`, comma-separated recipients, and CRLF characters are rejected immediately with clear non-retryable errors.
+3. **Gemini Node:** Run with default model (`""` -> `GEMINI_DEFAULT_MODEL`) or explicit model ID (`gemini-3.5-flash-lite`). Verify display labels are never sent to the backend.
+4. **Workspace Isolation:** Register a second user in another workspace and confirm neither can read, run, cancel, or delete the other's workflows, credentials, webhooks, or executions.
+5. **Cancellation & Duplicate Run Protection:** Rapidly double-click **Run Workflow** and confirm only one execution is submitted; cancel a `pending`/`running` execution and verify terminal states are never overwritten.

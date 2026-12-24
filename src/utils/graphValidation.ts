@@ -1,5 +1,6 @@
 import type { WorkflowGraphEdge, WorkflowGraphNode } from '../types';
 import { getNodeDefinition } from '../nodes/registry';
+import { validateEmailConfig } from './emailValidation';
 import { isGeminiNodeType, validateGeminiModelConfig } from './geminiModels';
 
 export interface EnvIntegrationAvailability {
@@ -134,6 +135,26 @@ export function validateWorkflowGraph(
       const modelError = validateGeminiModelConfig(n.data.config.model);
       if (modelError) {
         errors.push(`Node "${n.data.label}": ${modelError}`);
+      }
+    }
+    if (n.data.nodeType === 'gmail_send' || n.data.nodeType === 'console_email') {
+      const toErr = validateEmailConfig(n.data.config?.to, {
+        fieldName: 'Recipient email (To)',
+        allowEmpty: false,
+        allowTemplate: true,
+      });
+      if (toErr && !errors.includes(`Node "${n.data.label}" is missing required field "To".`)) {
+        errors.push(`Node "${n.data.label}": ${toErr}`);
+      }
+      if (n.data.nodeType === 'gmail_send' && n.data.config?.reply_to) {
+        const replyErr = validateEmailConfig(n.data.config.reply_to, {
+          fieldName: 'Reply-To email',
+          allowEmpty: true,
+          allowTemplate: true,
+        });
+        if (replyErr) {
+          errors.push(`Node "${n.data.label}": ${replyErr}`);
+        }
       }
     }
   }

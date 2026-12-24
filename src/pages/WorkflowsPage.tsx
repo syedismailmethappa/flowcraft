@@ -26,7 +26,7 @@ export function WorkflowsPage() {
   const deleteLocalDraft = useAppStore((s) => s.deleteLocalDraft);
   const pushToast = useAppStore((s) => s.pushToast);
 
-  const isConnected = health.status === 'ok' && Boolean(accessToken);
+  const isConnected = (health.status === 'ok' || health.status === 'degraded') && Boolean(accessToken);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);

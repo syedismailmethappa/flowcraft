@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
@@ -23,8 +24,20 @@ class WorkflowExecutionViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
         execution = self.get_object()
-        execution.cancel_requested = True
-        if execution.status in {"pending", "running"}:
-            execution.status = "cancelled"
-        execution.save(update_fields=["cancel_requested", "status"])
+        now = timezone.now()
+        # Atomically cancel pending executions; flag running executions for graceful stop between nodes.
+        cancelled_pending = WorkflowExecution.objects.filter(
+            pk=execution.pk, status="pending"
+        ).update(
+            cancel_requested=True,
+            status="cancelled",
+            error_summary="Execution cancelled by user before starting.",
+            finished_at=now,
+            duration_ms=0,
+        )
+        if not cancelled_pending:
+            WorkflowExecution.objects.filter(pk=execution.pk, status="running").update(
+                cancel_requested=True
+            )
+        execution.refresh_from_db()
         return Response(WorkflowExecutionSerializer(execution).data)

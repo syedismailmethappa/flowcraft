@@ -19,7 +19,7 @@ export function TemplatesPage() {
   const accessToken = useAppStore((s) => s.accessToken);
   const saveLocalDraft = useAppStore((s) => s.saveLocalDraft);
   const pushToast = useAppStore((s) => s.pushToast);
-  const isConnected = health.status === 'ok' && Boolean(accessToken);
+  const isConnected = (health.status === 'ok' || health.status === 'degraded') && Boolean(accessToken);
 
   const remoteTemplates = useQuery({
     queryKey: ['templates'],

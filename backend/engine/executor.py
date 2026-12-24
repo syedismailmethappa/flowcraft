@@ -38,6 +38,7 @@ def execute_workflow_graph(
     trigger_input: dict[str, Any],
     actor_user=None,
     is_cancelled: callable | None = None,
+    on_node_start: callable | None = None,
     on_node_record: callable | None = None,
     max_retries: int = 2,
 ) -> dict[str, Any]:
@@ -168,6 +169,18 @@ def execute_workflow_graph(
             "input": node_input if incoming_edges else (trigger_input or node_input),
             "all_branch_inputs": active_inputs,
         }
+
+        if on_node_start:
+            on_node_start(
+                {
+                    "node_id": node_id,
+                    "node_name": node_name,
+                    "node_type": node_type,
+                    "started_at": started_at,
+                    "input_data": redact_secrets(exec_context["input"]),
+                }
+            )
+        _broadcast(execution_id, {"node_id": node_id, "node_name": node_name, "status": "running"})
 
         while attempts <= allowed_retries:
             try:

@@ -1,6 +1,7 @@
 # FlowCraft AI — Free-Tier Render Blueprint (3 resources: static frontend, ASGI Django API, PostgreSQL DB)
 # Note: Celery worker, Celery Beat, and Redis are intentionally omitted from the free blueprint.
-# Set EXECUTION_MODE=sync for free-tier deployment.
+# Set EXECUTION_MODE=sync for free-tier deployment (manual & webhook runs execute in-request; cron schedules stay disabled).
+# For continuous scheduled workflows and async background queues, upgrade to always-on services with Redis, Celery worker, and Celery Beat, then set EXECUTION_MODE=celery and REDIS_URL.
 
 services:
   - type: web

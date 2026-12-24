@@ -39,10 +39,15 @@ export function SettingsPage() {
       title:
         res.status === 'ok'
           ? 'Connected to Django backend'
-          : res.status === 'error'
-            ? `Backend responded with HTTP error${res.httpStatus ? ` (${res.httpStatus})` : ''}`
-            : 'Backend unreachable',
-      description: res.status === 'ok' ? `Mode: ${res.execution_mode} · DB: ${res.database}` : res.error,
+          : res.status === 'degraded'
+            ? 'Connected (degraded — Redis unreachable)'
+            : res.status === 'error'
+              ? `Backend responded with HTTP error${res.httpStatus ? ` (${res.httpStatus})` : ''}`
+              : 'Backend unreachable',
+      description:
+        res.status === 'ok' || res.status === 'degraded'
+          ? `Mode: ${res.execution_mode} · DB: ${res.database} · Redis: ${res.redis ?? 'n/a'}`
+          : res.error,
       variant: res.status === 'ok' ? 'success' : 'warning',
     });
   };
@@ -56,17 +61,22 @@ export function SettingsPage() {
     setChecking(false);
     pushToast({
       title: 'Reset to .env default URL',
-      description: res.status === 'ok' ? `Connected to ${defaultApiOrigin}` : res.error,
+      description:
+        res.status === 'ok' || res.status === 'degraded'
+          ? `Connected to ${defaultApiOrigin} (${res.status})`
+          : res.error,
       variant: res.status === 'ok' ? 'success' : 'info',
     });
   };
 
   const statusText =
     health.status === 'ok'
-      ? `Connected (${health.execution_mode ?? 'sync'} · DB: ${health.database ?? 'ok'})`
-      : health.status === 'error'
-        ? `Backend error${health.httpStatus ? ` (HTTP ${health.httpStatus})` : ''}`
-        : 'Offline — Preview Mode';
+      ? `Connected (${health.execution_mode ?? 'sync'} · DB: ${health.database ?? 'ok'} · Redis: ${health.redis ?? 'n/a'})`
+      : health.status === 'degraded'
+        ? `Degraded (${health.execution_mode ?? 'celery'} · DB: ${health.database ?? 'ok'} · Redis: ${health.redis ?? 'unreachable'})`
+        : health.status === 'error'
+          ? `Backend error${health.httpStatus ? ` (HTTP ${health.httpStatus})` : ''}`
+          : 'Offline — Preview Mode';
 
   return (
     <DashboardLayout title="Settings">
