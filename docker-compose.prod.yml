@@ -1,0 +1,275 @@
+# FlowCraft AI — Production Docker Compose (Oracle Cloud Ubuntu ARM64 & AMD64)
+# Usage:
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+# Only Nginx exposes public ports (80/443). PostgreSQL, Redis, Django, and Frontend stay private.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-backend-env: &backend-env
+  DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.production}
+  FLOWCRAFT_SKIP_DOTENV: "1"
+  DJANGO_DEBUG: ${DJANGO_DEBUG:-False}
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set in .env.production}
+  FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?FIELD_ENCRYPTION_KEY must be set in .env.production}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?DJANGO_ALLOWED_HOSTS must be set in .env.production}
+  FRONTEND_URL: ${FRONTEND_URL:?FRONTEND_URL must be set in .env.production}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS must be set in .env.production}
+  CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:?CSRF_TRUSTED_ORIGINS must be set in .env.production}
+  DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env.production}
+  DB_SSL_REQUIRE: ${DB_SSL_REQUIRE:-False}
+  SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-False}
+  COOKIE_SECURE: ${COOKIE_SECURE:-False}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+  EXECUTION_MODE: ${EXECUTION_MODE:-celery}
+  TIME_ZONE: ${TIME_ZONE:-Asia/Kolkata}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  GEMINI_DEFAULT_MODEL: ${GEMINI_DEFAULT_MODEL:-gemini-3.5-flash-lite}
+  GOOGLE_GMAIL_CLIENT_ID: ${GOOGLE_GMAIL_CLIENT_ID:-}
+  GOOGLE_GMAIL_CLIENT_SECRET: ${GOOGLE_GMAIL_CLIENT_SECRET:-}
+  GOOGLE_GMAIL_REFRESH_TOKEN: ${GOOGLE_GMAIL_REFRESH_TOKEN:-}
+  DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-noreply@flowcraft.local}
+  ENV_CREDENTIAL_ALLOWED_EMAILS: ${ENV_CREDENTIAL_ALLOWED_EMAILS:-}
+  ALLOW_ENV_CREDENTIALS_IN_LOCAL_DEV: ${ALLOW_ENV_CREDENTIALS_IN_LOCAL_DEV:-False}
+  HTTP_DEV_ALLOWLIST: ${HTTP_DEV_ALLOWLIST:-}
+  MAX_WORKFLOW_NODES: ${MAX_WORKFLOW_NODES:-100}
+  MAX_PAYLOAD_BYTES: ${MAX_PAYLOAD_BYTES:-1048576}
+  MAX_EXECUTION_TIMEOUT_SECONDS: ${MAX_EXECUTION_TIMEOUT_SECONDS:-120}
+  DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
+  UVICORN_WORKERS: ${UVICORN_WORKERS:-2}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-flowcraft}
+      POSTGRES_USER: ${POSTGRES_USER:-flowcraft}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env.production}
+      TZ: ${TIME_ZONE:-Asia/Kolkata}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - flowcraft_net
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-flowcraft} -d $${POSTGRES_DB:-flowcraft}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_MAXMEMORY: ${REDIS_MAXMEMORY:-256mb}
+    command:
+      - sh
+      - -c
+      - |
+        if [ -n "$$REDIS_PASSWORD" ]; then
+          exec redis-server --appendonly yes --maxmemory "$$REDIS_MAXMEMORY" --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"
+        else
+          exec redis-server --appendonly yes --maxmemory "$$REDIS_MAXMEMORY" --maxmemory-policy noeviction
+        fi
+    volumes:
+      - redis_data:/data
+    networks:
+      - flowcraft_net
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    logging: *default-logging
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - |
+          if [ -n "$$REDIS_PASSWORD" ]; then
+            REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG
+          else
+            redis-cli ping | grep -q PONG
+          fi
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: flowcraft-backend:prod
+    restart: "no"
+    command:
+      - sh
+      - -c
+      - |
+        python manage.py check --fail-level ERROR &&
+        python manage.py migrate --noinput &&
+        python manage.py collectstatic --noinput &&
+        python manage.py seed_templates
+    environment: *backend-env
+    volumes:
+      - staticfiles_data:/app/staticfiles
+      - media_data:/app/media
+    networks:
+      - flowcraft_net
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  backend:
+    image: flowcraft-backend:prod
+    restart: unless-stopped
+    environment: *backend-env
+    volumes:
+      - staticfiles_data:/app/staticfiles
+      - media_data:/app/media
+    networks:
+      - flowcraft_net
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  celery-worker:
+    image: flowcraft-backend:prod
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - exec celery -A config worker -l info --concurrency=${CELERY_WORKER_CONCURRENCY:-2} --without-gossip --without-mingle
+    environment: *backend-env
+    volumes:
+      - media_data:/app/media
+    networks:
+      - flowcraft_net
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 60s
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping -t 5 | grep -q pong"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  celery-beat:
+    image: flowcraft-backend:prod
+    restart: unless-stopped
+    deploy:
+      replicas: 1
+    command:
+      - sh
+      - -c
+      - exec celery -A config beat -l info --pidfile=/tmp/celerybeat.pid -s /app/celerybeat/celerybeat-schedule
+    environment: *backend-env
+    volumes:
+      - celerybeat_data:/app/celerybeat
+    networks:
+      - flowcraft_net
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/celerybeat.pid && kill -0 $$(cat /tmp/celerybeat.pid)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_API_ORIGIN: ""
+        VITE_WS_ORIGIN: ""
+    image: flowcraft-frontend:prod
+    restart: unless-stopped
+    networks:
+      - flowcraft_net
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 15s
+    logging: *default-logging
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - staticfiles_data:/var/www/static:ro
+      - media_data:/var/www/media:ro
+      - certbot_webroot:/var/www/certbot:ro
+      - certbot_certs:/etc/letsencrypt:ro
+    networks:
+      - flowcraft_net
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 15s
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/api/health/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+
+networks:
+  flowcraft_net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  staticfiles_data:
+  media_data:
+  celerybeat_data:
+  certbot_webroot:
+  certbot_certs:

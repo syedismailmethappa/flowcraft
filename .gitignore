@@ -9,6 +9,7 @@ dist/
 coverage/
 staticfiles/
 backend/staticfiles/
+backend/media/
 
 # Python cache & tests
 __pycache__/
@@ -24,6 +25,10 @@ backend/db.sqlite3
 *.backup*
 *.sqlite3.backup*
 db.sqlite3.backup-*
+backups/
+*.sql
+*.sql.gz
+*.tar.gz
 
 # Local runtime state & logs
 .flowcraft-pids/
@@ -35,12 +40,18 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+!.env.production.example
+!.env.railway.example
 !backend/.env.example
 backend/.env
 backend/.env.*
 !backend/.env.example
 
-# OAuth & credential exports
+# Keys, certificates & OAuth exports
+*.key
+*.pem
+id_rsa*
+id_ed25519*
 *client_secret*.json
 *credentials*.json
 *token*.json

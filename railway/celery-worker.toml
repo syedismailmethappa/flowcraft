@@ -1,0 +1,15 @@
+# Railway Config-as-Code for FlowCraft AI — Celery Worker
+# Railway Service Settings:
+#   Root Directory : backend
+#   Config File    : /railway/celery-worker.toml
+# Note: Only required when EXECUTION_MODE=celery (requires Redis + Hobby/Pro plan for 6 services).
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+startCommand = "sh -c 'exec celery -A config worker -l info --concurrency=${CELERY_WORKER_CONCURRENCY:-1} --without-gossip --without-mingle'"
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5
+numReplicas = 1

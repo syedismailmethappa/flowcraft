@@ -41,9 +41,9 @@ The Gmail Send node sends emails from the Django backend using the official Goog
 
 > **Note:** While your OAuth consent screen stays in **Testing** mode, Google expires refresh tokens after **7 days**. Publish the app or re-authorize when `invalid_grant` occurs.
 
-## Step 5: Configure Local & Render Environment Variables
+## Step 5: Configure Local & Production Environment Variables
 
-Add to `backend/.env` (local) or Render `flowcraft-api` (production):
+Add to `backend/.env` (local) or `.env.production` on Oracle Cloud (production):
 
 ```env
 GOOGLE_GMAIL_CLIENT_ID=your_client_id.apps.googleusercontent.com

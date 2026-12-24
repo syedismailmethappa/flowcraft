@@ -59,5 +59,10 @@ If your Google OAuth consent screen is in **Testing** mode, refresh tokens expir
 ## 13. `InvalidToken` when decrypting Credentials Vault records or webhook secrets
 `FIELD_ENCRYPTION_KEY` changed after records were saved. Restore the original key from backup.
 
-## 14. CORS errors from deployed Render frontend
-Ensure `flowcraft-api` sets `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` to `https://<your-flowcraft-web>.onrender.com` (no trailing slash), and rebuild `flowcraft-web` after setting `VITE_API_ORIGIN`.
+## 14. CORS or CSRF errors on Oracle Cloud deployment
+With Nginx serving the React frontend and proxying `/api/` on the same origin, ensure `.env.production` sets:
+- `DJANGO_ALLOWED_HOSTS=<your-domain-or-public-ip>` (no `http://` or trailing slash)
+- `FRONTEND_URL=https://<your-domain>` (or `http://<public-ip>` during Stage A testing)
+- `CORS_ALLOWED_ORIGINS=https://<your-domain>`
+- `CSRF_TRUSTED_ORIGINS=https://<your-domain>`
+Then recreate the backend container: `docker compose --env-file .env.production -f docker-compose.prod.yml up -d backend`.

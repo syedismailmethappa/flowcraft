@@ -40,3 +40,26 @@ jobs:
       - run: python manage.py check
       - run: python manage.py makemigrations --check --dry-run
       - run: python -m pytest -v
+
+  docker-validate:
+    name: Docker Compose & Image Build Validation
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_SECRET_KEY: ci-dummy-secret-key-not-for-production-use
+      FIELD_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      FRONTEND_URL: http://localhost
+      CORS_ALLOWED_ORIGINS: http://localhost
+      CSRF_TRUSTED_ORIGINS: http://localhost
+      POSTGRES_PASSWORD: ci_dummy_password
+      DATABASE_URL: postgresql://flowcraft:ci_dummy_password@postgres:5432/flowcraft
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate production Docker Compose syntax
+        run: docker compose -f docker-compose.prod.yml config --quiet
+      - name: Build production backend image
+        run: docker build -t flowcraft-backend:ci ./backend
+      - name: Build production frontend image
+        run: docker build -f Dockerfile.frontend -t flowcraft-frontend:ci .
+      - name: Check bash script syntax
+        run: bash -n scripts/oracle/*.sh

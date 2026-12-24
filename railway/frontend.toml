@@ -1,0 +1,18 @@
+# Railway Config-as-Code for FlowCraft AI — Frontend (React + Vite SPA)
+# Railway Service Settings:
+#   Root Directory : /
+#   Config File    : /railway/frontend.toml
+# Build Variables required on this service:
+#   VITE_API_ORIGIN = https://${{backend.RAILWAY_PUBLIC_DOMAIN}}
+#   VITE_WS_ORIGIN  = wss://${{backend.RAILWAY_PUBLIC_DOMAIN}}
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile.frontend"
+
+[deploy]
+healthcheckPath = "/healthz"
+healthcheckTimeout = 60
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5
+numReplicas = 1

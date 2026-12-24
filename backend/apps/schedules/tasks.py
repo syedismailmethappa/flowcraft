@@ -17,12 +17,31 @@ logger = logging.getLogger(__name__)
 MISSED_RUN_GRACE_SECONDS = 120
 
 
+# Heartbeat key written on every Beat cycle so /api/v1/system/diagnostics/ reports live status.
+SCHEDULER_HEARTBEAT_KEY = "flowcraft:beat:heartbeat"
+SCHEDULER_HEARTBEAT_TTL_SECONDS = 180
+
+
+def _record_scheduler_heartbeat() -> None:
+    redis_url = str(getattr(settings, "REDIS_URL", "") or "").strip()
+    if not redis_url:
+        return
+    try:
+        import redis
+
+        client = redis.Redis.from_url(redis_url, socket_connect_timeout=1.5, socket_timeout=1.5)
+        client.set(SCHEDULER_HEARTBEAT_KEY, timezone.now().isoformat(), ex=SCHEDULER_HEARTBEAT_TTL_SECONDS)
+    except Exception:
+        logger.debug("Could not write scheduler heartbeat to Redis.")
+
+
 @shared_task
 def dispatch_due_schedules() -> int:
     """Called periodically by Celery Beat to dispatch due schedules atomically without duplicates."""
     if getattr(settings, "EXECUTION_MODE", "sync") != "celery":
         return 0
 
+    _record_scheduler_heartbeat()
     now = timezone.now()
     due_ids = list(
         Schedule.objects.filter(

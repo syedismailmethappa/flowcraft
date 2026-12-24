@@ -83,8 +83,24 @@ export function normalizeWsOrigin(raw: string | undefined | null, fallbackApiOri
   return normalizedApi.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
 }
 
-export const DEFAULT_API_ORIGIN =
-  normalizeApiOrigin(import.meta.env.VITE_API_ORIGIN as string | undefined) ?? 'http://127.0.0.1:8000';
+function resolveDefaultApiOrigin(): string {
+  const configured = normalizeApiOrigin(import.meta.env.VITE_API_ORIGIN as string | undefined);
+  if (configured) return configured;
+
+  if (typeof window !== 'undefined') {
+    const { hostname, port, origin } = window.location;
+    const isLocalHost = hostname === 'localhost' || hostname === '127.0.0.1';
+    const isStandardProxyPort = port === '' || port === '80' || port === '443';
+    // Production builds behind Nginx (Oracle IP, custom domain, or local Docker on :80/:443)
+    // automatically use same-origin routing for API, webhooks, and WebSockets.
+    if (!isLocalHost || (import.meta.env.PROD && isStandardProxyPort)) {
+      return origin;
+    }
+  }
+  return 'http://127.0.0.1:8000';
+}
+
+export const DEFAULT_API_ORIGIN = resolveDefaultApiOrigin();
 
 export const DEFAULT_WS_ORIGIN = normalizeWsOrigin(
   import.meta.env.VITE_WS_ORIGIN as string | undefined,

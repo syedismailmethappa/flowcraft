@@ -94,7 +94,10 @@ TEMPLATES = [
 ]
 
 # Database configuration (PostgreSQL via DATABASE_URL, SQLite fallback in local/testing)
-DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+DATABASE_URL = (
+    os.getenv("DATABASE_URL", "").strip()
+    or os.getenv("DATABASE_PRIVATE_URL", "").strip()
+)
 DB_SSL_REQUIRE = env_bool("DB_SSL_REQUIRE", False)
 if DATABASE_URL:
     DATABASES = {
@@ -128,6 +131,8 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
@@ -211,7 +216,10 @@ MAX_PAYLOAD_BYTES = int(os.getenv("MAX_PAYLOAD_BYTES", "1048576"))
 MAX_EXECUTION_TIMEOUT_SECONDS = int(os.getenv("MAX_EXECUTION_TIMEOUT_SECONDS", "120"))
 
 # Redis / Celery / Channels
-REDIS_URL = os.getenv("REDIS_URL", "").strip()
+REDIS_URL = (
+    os.getenv("REDIS_URL", "").strip()
+    or os.getenv("REDIS_PRIVATE_URL", "").strip()
+)
 try:
     EXECUTION_MODE, CELERY_BROKER_URL, CELERY_RESULT_BACKEND = resolve_execution_mode_and_broker(
         raw_mode=os.getenv("EXECUTION_MODE", "sync"),
@@ -258,7 +266,9 @@ else:
 
 # External integrations (optional; non-AI workflows work without them)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_DEFAULT_MODEL = os.getenv("GEMINI_DEFAULT_MODEL", "gemini-helium").strip() or "gemini-helium"
+GEMINI_DEFAULT_MODEL = (
+    os.getenv("GEMINI_DEFAULT_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+)
 GOOGLE_GMAIL_CLIENT_ID = os.getenv("GOOGLE_GMAIL_CLIENT_ID", "").strip()
 GOOGLE_GMAIL_CLIENT_SECRET = os.getenv("GOOGLE_GMAIL_CLIENT_SECRET", "").strip()
 GOOGLE_GMAIL_REFRESH_TOKEN = os.getenv("GOOGLE_GMAIL_REFRESH_TOKEN", "").strip()

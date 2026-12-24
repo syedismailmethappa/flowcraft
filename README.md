@@ -4,28 +4,49 @@
 
 FlowCraft AI is a visual AI workflow automation platform built with a **React 19 + TypeScript + Vite + React Flow (`@xyflow/react`)** frontend and a **Python 3.12+ + Django 5.2 LTS + DRF + Channels + Celery** backend.
 
+## Production Deployment Options
+
+### Option 1: Railway (No Credit Card Free-Plan Option for Sync Mode)
+Deploy separate `frontend`, `backend`, `postgres` (plus optional `redis`, `celery-worker`, and `celery-beat`) services with Railway-managed HTTPS and dynamic `$PORT` binding using the existing Dockerfiles and configs under `/railway/`.
+- See **[Railway Deployment Guide](docs/RAILWAY_DEPLOYMENT.md)** *(includes honest free-credit usage estimates and 3-service sync vs. 6-service Celery limits)*.
+
+### Option 2: Oracle Cloud / Any Ubuntu VPS (Docker Compose + Nginx)
+FlowCraft AI deploys continuously on a single **Oracle Cloud Ubuntu Linux** Compute instance (ARM64 Ampere A1 preferred, AMD64 supported) using **Docker Compose v2**, **Nginx**, **PostgreSQL 16**, **Redis 7**, **Celery Worker**, **Celery Beat**, and **Let's Encrypt HTTPS**:
+
+```bash
+./scripts/oracle/install-docker.sh
+./scripts/oracle/generate-secrets.sh
+# Edit .env.production with your server IP or domain and optional Gemini/Gmail keys
+./scripts/oracle/deploy.sh
+```
+
+See the complete step-by-step guide: **[Oracle Cloud Production Deployment Guide](docs/ORACLE_CLOUD_DEPLOYMENT.md)**.
+
 ## Repository Layout
 
-- `/` — Frontend React SPA (intentionally kept at repository root for Vite dev/build tooling).
-- `/backend/` — Django 5.2 LTS API, split settings (`base`, `local`, `production`, `testing`), permanent `backend/.env` loader (`config/env.py`), Channels ASGI app, Celery worker & Beat tasks, 34-node Python DAG execution engine, and pytest suite.
-- `/scripts/` — Windows PowerShell 5.1+ setup, startup (`start-all.ps1`, `stop-all.ps1`, `check-health.ps1`), secret generation, and test scripts.
-- `/docs/` — Setup, environment variables, Render deployment, Gemini, Gmail OAuth2, testing, and troubleshooting guides.
-- `/render.yaml` — Free-tier Render Blueprint (`flowcraft-web`, `flowcraft-api`, `flowcraft-db`).
+- `/` — Frontend React SPA (kept at repository root for Vite dev/build tooling and Docker multi-stage build).
+- `/backend/` — Django 5.2 LTS API, split settings (`base`, `local`, `production`, `testing`), Channels ASGI app, Celery worker & Beat tasks, 34-node Python DAG execution engine, and pytest suite.
+- `/railway/` — Railway Config-as-Code service files (`backend.toml`, `frontend.toml`, `celery-worker.toml`, `celery-beat.toml`), plus `.env.railway.example` at repository root.
+- `/nginx/` — Production reverse proxy configs (`nginx.conf`, Stage A HTTP `conf.d/default.conf`, Stage B `https.conf.template`, and templated `frontend-spa.conf`).
+- `/docker-compose.prod.yml` — Full production stack (`nginx`, `frontend`, `backend`, `migrate`, `celery-worker`, `celery-beat`, `postgres`, `redis`).
+- `/docker-compose.yml` — Local Docker development stack.
+- `/scripts/oracle/` — Ubuntu ARM64/AMD64 install, secret generation, deploy, update, backup, restore, health, and log scripts.
+- `/scripts/` — Windows 11 + WSL2 PowerShell 5.1 development scripts (`setup-windows.ps1`, `start-all.ps1`, `stop-all.ps1`, `check-health.ps1`).
+- `/docs/` — Oracle Cloud deployment, Windows setup, environment variables, Gemini, Gmail OAuth2, testing, and troubleshooting guides.
 
-## Quick Start (Windows 11)
+## Local Development (Windows 11 + WSL2)
 
 First-time setup:
 ```powershell
 .\scripts\setup-windows.ps1
 ```
 
-**Option A — Sync Mode (Zero extra services, SQLite):**
+Start locally:
 ```powershell
+# Sync mode (no Redis required, SQLite)
 .\scripts\start-all.ps1 -Mode sync
-```
 
-**Option B — Celery Mode (Windows 11 + Ubuntu WSL2 with Redis, Worker & Beat):**
-```powershell
+# Celery mode (Ubuntu WSL2 Redis + Django + Worker + Beat + React)
 .\scripts\start-all.ps1 -Mode celery
 ```
 
@@ -35,35 +56,25 @@ Check health or stop managed services:
 .\scripts\stop-all.ps1
 ```
 
-Or run manually in separate terminals:
-```powershell
-.\scripts\start-backend.ps1
-.\scripts\start-frontend.ps1
-# Optional (when EXECUTION_MODE=celery and Redis is running):
-.\scripts\start-worker.ps1
-.\scripts\start-scheduler.ps1
-```
-
 ## Execution Modes
 
-- `EXECUTION_MODE=sync` (default local & free-tier Render): Workflows run synchronously inside the Django request cycle. No Redis or Celery worker required. Cron schedules are disabled in sync mode.
-- `EXECUTION_MODE=celery` (recommended with WSL2/Redis/paid Render): Dispatches async executions and cron schedules via Redis + Celery worker + Celery Beat. Django and Celery **refuse to fall back to `memory://`** when `EXECUTION_MODE=celery` lacks a valid `redis://` or `rediss://` `REDIS_URL`.
+- `EXECUTION_MODE=celery` (**production default on Oracle Cloud**): Async executions and continuous cron schedules (`Asia/Kolkata`) via Redis + Celery Worker + Celery Beat. Strictly requires a valid `redis://` or `rediss://` `REDIS_URL` (never falls back to `memory://`).
+- `EXECUTION_MODE=sync` (optional local dev): Runs workflows synchronously inside Django requests without Redis. Cron schedules stay disabled in sync mode.
 
 ## Key Capabilities & Hardening
 
 - **34 visual workflow nodes** and **12 starter workflow templates** (`python manage.py seed_templates`).
-- **Permanent cwd-independent `backend/.env` loading** across Django (`manage.py`, `asgi.py`, `wsgi.py`), Celery Worker, and Celery Beat (OS env vars always win; skipped in production).
-- **Execution authorization & reliability:** Persists `initiated_by`/`actor_type`, re-validates active workspace membership inside Celery workers, enqueues via `transaction.on_commit`, claims executions atomically to prevent duplicate runs, tracks live `running` node status, supports safe cancellation, and recovers stale runs.
-- **Strict Gmail & email validation:** Static and runtime validation rejects empty addresses, unresolved `{{...}}` templates, multiple recipients, malformed emails, and CR/LF header injection; marks auth/header errors non-retryable without exposing OAuth tokens.
-- **Hardened inbound webhooks:** Constant-time HMAC-SHA256 verification on raw request bodies (`sha256=` prefix supported), optional `X-FlowCraft-Timestamp` replay protection, secret rotation with a 1-hour grace window, payload size limits, rate limits, workspace isolation, and redacted logs.
-- **Resilient schedules & Gemini nodes:** 5-part cron + IANA timezone validation (including `Asia/Kolkata`), atomic slot claiming, `skip`/`run_once` missed-run policies, model label/value separation, bounded HTTP timeouts, and non-retryable HTTP 429 quota errors.
-- **Health & diagnostics:** `GET /api/health/` reports database engine, execution mode, Redis configured/connected status, Gemini/Gmail flags, version, and timezone. Authenticated `GET /api/v1/system/diagnostics/` reports Celery worker and scheduler status.
+- **Same-origin production routing** through Nginx (React SPA, `/api/`, `/admin/`, `/ws/` WebSockets, `/static/`, `/media/`).
+- **Execution authorization & reliability:** Persists `initiated_by`/`actor_type`, re-validates active workspace membership in Celery workers, enqueues via `transaction.on_commit`, claims executions atomically, supports safe cancellation, and recovers stale runs.
+- **Strict Gmail & Gemini safeguards:** Single-address and header-injection validation, OAuth2 refresh-token support, `gemini-3.5-flash-lite` default model normalization, bounded HTTP timeouts, non-retryable HTTP `429`/auth errors, and restricted shared environment credential access.
+- **Hardened inbound webhooks:** Raw-body HMAC-SHA256 verification (`sha256=` prefix supported) preserved verbatim by Nginx, optional `X-FlowCraft-Timestamp` replay protection, secret rotation grace window, and payload/rate limits.
+- **Health & diagnostics:** `GET /api/health/` reports database engine, execution mode, Redis configured/connected status, Gemini/Gmail flags, version, and timezone. Authenticated `GET /api/v1/system/diagnostics/` reports Celery worker and scheduler heartbeat status.
 
 ## Documentation
 
+- [Oracle Cloud Production Deployment Guide](docs/ORACLE_CLOUD_DEPLOYMENT.md)
 - [Windows 11 + WSL2 Setup Guide](docs/SETUP_WINDOWS.md)
 - [Environment Variables Reference](docs/ENVIRONMENT_VARIABLES.md)
-- [Render Free-Tier Deployment Guide](docs/RENDER_DEPLOYMENT.md)
 - [Google Gemini API Setup](docs/GEMINI_SETUP.md)
 - [Gmail API OAuth2 Setup](docs/GMAIL_SETUP.md)
 - [Testing & Verification Guide](docs/TESTING.md)
@@ -71,5 +82,5 @@ Or run manually in separate terminals:
 
 ## Important Notes
 
-- Never commit `backend/.env`, `db.sqlite3`, `*.backup*` files, `.flowcraft-pids/`, OAuth JSON exports, or `node_modules/`.
-- Always preserve `FIELD_ENCRYPTION_KEY` once credentials are stored in the database.
+- Never commit `.env`, `.env.production`, `db.sqlite3`, `*.backup*`, `backups/`, SSH keys, TLS private keys, OAuth JSON exports, or `node_modules/`.
+- Always preserve `FIELD_ENCRYPTION_KEY` once credentials or webhook secrets are stored in the database.

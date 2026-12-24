@@ -5,12 +5,12 @@ Gemini nodes (`gemini_ai`, `text_summarizer`, `text_classifier`, `text_generator
 ## Option 1: Backend Environment Variable (Recommended for Personal / Single Workspace)
 
 1. Open [Google AI Studio](https://aistudio.google.com/apikey) and create an API key.
-2. Add it to `backend/.env` (local) or Render `flowcraft-api` Environment Variables (production):
+2. Add it to `backend/.env` (local) or `.env.production` on Oracle Cloud (production):
    ```env
    GEMINI_API_KEY=your_api_key_here
-   GEMINI_DEFAULT_MODEL=gemini-helium
+   GEMINI_DEFAULT_MODEL=gemini-3.5-flash-lite
    ```
-3. Restart Django (or redeploy on Render).
+3. Restart Django (or run `./scripts/oracle/update.sh` on Oracle Cloud).
 
 ## Option 2: Encrypted Credentials Vault (Per Workspace)
 

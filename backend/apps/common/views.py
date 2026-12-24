@@ -112,6 +112,30 @@ class SystemDiagnosticsView(APIView):
         running_count = WorkflowExecution.objects.filter(status="running").count()
         enabled_schedules = Schedule.objects.filter(is_enabled=True).count()
 
+        scheduler_heartbeat_at = None
+        scheduler_status = "disabled (sync mode)"
+        if execution_mode == "celery":
+            if not redis_connected:
+                scheduler_status = "redis unreachable"
+            else:
+                try:
+                    import redis
+                    from apps.schedules.tasks import SCHEDULER_HEARTBEAT_KEY
+
+                    rclient = redis.Redis.from_url(
+                        str(getattr(settings, "REDIS_URL", "") or ""),
+                        socket_connect_timeout=1.5,
+                        socket_timeout=1.5,
+                    )
+                    hb = rclient.get(SCHEDULER_HEARTBEAT_KEY)
+                    if hb:
+                        scheduler_heartbeat_at = hb.decode("utf-8") if isinstance(hb, bytes) else str(hb)
+                        scheduler_status = "online"
+                    else:
+                        scheduler_status = "no recent heartbeat"
+                except Exception:
+                    scheduler_status = "unknown"
+
         return Response(
             {
                 "execution_mode": execution_mode,
@@ -121,6 +145,8 @@ class SystemDiagnosticsView(APIView):
                 "celery_worker_count": worker_count,
                 "celery_worker_status": worker_status,
                 "scheduler_supported": execution_mode == "celery" and redis_connected,
+                "scheduler_status": scheduler_status,
+                "scheduler_heartbeat_at": scheduler_heartbeat_at,
                 "enabled_schedules": enabled_schedules,
                 "pending_executions": pending_count,
                 "running_executions": running_count,

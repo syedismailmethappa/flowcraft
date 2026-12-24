@@ -284,6 +284,8 @@ export interface SystemDiagnosticsRecord {
   celery_worker_count: number;
   celery_worker_status: string;
   scheduler_supported: boolean;
+  scheduler_status?: string;
+  scheduler_heartbeat_at?: string | null;
   enabled_schedules: number;
   pending_executions: number;
   running_executions: number;
