@@ -7,12 +7,14 @@ import sys
 import types
 from types import SimpleNamespace
 
+
 import pytest
 from rest_framework import serializers as drf_serializers
 from rest_framework.test import APIRequestFactory
 
+
 from apps.accounts.models import User
-from apps.integrations.services import normalize_gemini_model, test_gemini_connection
+from apps.integrations.services import normalize_gemini_model, test_gemini_connection as check_gemini_connection
 from apps.workflows.serializers import WorkflowSerializer
 from apps.workspaces.models import Workspace, WorkspaceMembership
 from engine.executor import execute_workflow_graph
@@ -300,12 +302,12 @@ def test_test_gemini_connection_normalizes_and_rejects_invalid_model(settings, m
 
     caplog.set_level(logging.INFO, logger="apps.integrations.services")
 
-    invalid = test_gemini_connection(secret_key, {"model": "bad"})
+    invalid = check_gemini_connection(secret_key, {"model": "bad"})
     assert invalid["ok"] is False
     assert invalid["status"] == "invalid_model"
     assert len(calls) == 0
 
-    valid = test_gemini_connection(secret_key, '"models/models/gemini-3.5-flash-lite"')
+    valid = check_gemini_connection(secret_key, '"models/models/gemini-3.5-flash-lite"')
     assert valid["ok"] is True
     assert valid["status"] == "valid"
     assert calls == [{"get_model": "gemini-3.5-flash-lite"}]
