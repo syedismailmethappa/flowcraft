@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { CommandPalette } from './components/CommandPalette';
 import { ToastContainer } from './components/ToastContainer';
 import { ActivityPage } from './pages/ActivityPage';
@@ -39,6 +39,10 @@ const queryClient = new QueryClient({
 
 function BootstrapEffects() {
   const theme = useAppStore((s) => s.theme);
+  const accessToken = useAppStore((s) => s.accessToken);
+  const previewSession = useAppStore((s) => s.previewSession);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -48,7 +52,27 @@ function BootstrapEffects() {
     void checkBackendHealth();
   }, []);
 
+  // On full page refresh inside /app/* without an active session, redirect to Sign In / Sign Up (/)
+  useEffect(() => {
+    const navEntries = performance.getEntriesByType?.('navigation') as PerformanceNavigationTiming[] | undefined;
+    const isReload = navEntries?.[0]?.type === 'reload';
+    if (isReload && location.pathname.startsWith('/app') && !accessToken && !previewSession) {
+      navigate('/', { replace: true });
+    }
+    // Run only once on initial mount after reload
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return null;
+}
+
+function RequireAuth({ children }: { children: React.ReactNode }) {
+  const accessToken = useAppStore((s) => s.accessToken);
+  const previewSession = useAppStore((s) => s.previewSession);
+  if (!accessToken && !previewSession) {
+    return <Navigate to="/" replace />;
+  }
+  return <>{children}</>;
 }
 
 export default function App() {
@@ -66,20 +90,20 @@ export default function App() {
             <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
             <Route path="/auth/verify-email" element={<VerifyEmailPage />} />
 
-            <Route path="/app" element={<WorkflowEditorPage />} />
-            <Route path="/app/overview" element={<OverviewPage />} />
-            <Route path="/app/workflows" element={<WorkflowsPage />} />
-            <Route path="/app/workflows/new" element={<WorkflowEditorPage />} />
-            <Route path="/app/workflows/:id" element={<WorkflowEditorPage />} />
-            <Route path="/app/templates" element={<TemplatesPage />} />
-            <Route path="/app/executions" element={<ExecutionsPage />} />
-            <Route path="/app/integrations" element={<IntegrationsPage />} />
-            <Route path="/app/credentials" element={<CredentialsPage />} />
-            <Route path="/app/webhooks" element={<WebhooksPage />} />
-            <Route path="/app/schedules" element={<SchedulesPage />} />
-            <Route path="/app/activity" element={<ActivityPage />} />
+            <Route path="/app" element={<RequireAuth><WorkflowEditorPage /></RequireAuth>} />
+            <Route path="/app/overview" element={<RequireAuth><OverviewPage /></RequireAuth>} />
+            <Route path="/app/workflows" element={<RequireAuth><WorkflowsPage /></RequireAuth>} />
+            <Route path="/app/workflows/new" element={<RequireAuth><WorkflowEditorPage /></RequireAuth>} />
+            <Route path="/app/workflows/:id" element={<RequireAuth><WorkflowEditorPage /></RequireAuth>} />
+            <Route path="/app/templates" element={<RequireAuth><TemplatesPage /></RequireAuth>} />
+            <Route path="/app/executions" element={<RequireAuth><ExecutionsPage /></RequireAuth>} />
+            <Route path="/app/integrations" element={<RequireAuth><IntegrationsPage /></RequireAuth>} />
+            <Route path="/app/credentials" element={<RequireAuth><CredentialsPage /></RequireAuth>} />
+            <Route path="/app/webhooks" element={<RequireAuth><WebhooksPage /></RequireAuth>} />
+            <Route path="/app/schedules" element={<RequireAuth><SchedulesPage /></RequireAuth>} />
+            <Route path="/app/activity" element={<RequireAuth><ActivityPage /></RequireAuth>} />
             <Route path="/app/settings" element={<SettingsPage />} />
-            <Route path="/app/docs" element={<DocsPage />} />
+            <Route path="/app/docs" element={<RequireAuth><DocsPage /></RequireAuth>} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

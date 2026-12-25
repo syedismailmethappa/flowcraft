@@ -25,7 +25,7 @@ export function LandingPage() {
           <Link to="/" className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
             <BrandMark className="w-6 h-6" />
             <span className="text-base font-semibold tracking-tight text-white">
-              X8N AI
+              X8N
             </span>
           </Link>
 
@@ -95,7 +95,7 @@ export function LandingPage() {
 
       {/* Quiet minimal footer */}
       <footer className="relative z-10 py-6 px-4 sm:px-8 border-t border-white/[0.05] text-center text-xs text-slate-500">
-        X8N AI
+        X8N
       </footer>
     </div>
   );

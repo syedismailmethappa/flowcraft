@@ -592,7 +592,7 @@ export const NODE_LIBRARY: NodeDefinition[] = [
         description: 'Optional when backend Gmail OAuth2 environment credentials are configured and authorized for your account.',
       },
       { key: 'to', label: 'Recipient', type: 'expression', required: true, defaultValue: '{{input.email}}' },
-      { key: 'subject', label: 'Subject', type: 'expression', required: true, defaultValue: 'Update from X8N AI' },
+      { key: 'subject', label: 'Subject', type: 'expression', required: true, defaultValue: 'Update from X8N' },
       { key: 'reply_to', label: 'Reply-To', type: 'expression', defaultValue: '' },
       {
         key: 'format',

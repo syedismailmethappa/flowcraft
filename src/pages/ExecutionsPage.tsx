@@ -86,7 +86,7 @@ export function ExecutionsPage() {
             <ServerOff className="w-8 h-8 text-[var(--fc-text-subtle)] mx-auto mb-3" />
             <h3 className="text-base font-semibold text-[var(--fc-text)]">Backend connection required</h3>
             <p className="text-sm text-[var(--fc-text-muted)] mt-1 max-w-md mx-auto">
-              X8N AI never fakes execution logs. Start your local Django backend and sign in to execute workflows and inspect real node outputs.
+              X8N never fakes execution logs. Start your local Django backend and sign in to execute workflows and inspect real node outputs.
             </p>
           </div>
         ) : rows.length === 0 ? (

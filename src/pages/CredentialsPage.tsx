@@ -106,7 +106,7 @@ export function CredentialsPage() {
             <KeyRound className="w-8 h-8 text-[var(--fc-text-subtle)] mx-auto mb-3" />
             <h3 className="text-base font-semibold text-[var(--fc-text)]">Sign in with Django backend running</h3>
             <p className="text-sm text-[var(--fc-text-muted)] mt-1">
-              For security, X8N AI never accepts or stores credentials locally in preview mode.
+              For security, X8N never accepts or stores credentials locally in preview mode.
             </p>
           </div>
         ) : (listQuery.data ?? []).length === 0 ? (

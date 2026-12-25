@@ -978,7 +978,7 @@ function EditorInner() {
           <Link to="/app" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
             <BrandMark className="w-6 h-6" />
             <span className="text-sm font-semibold tracking-tight text-white hidden sm:inline">
-              X8N AI
+              X8N
             </span>
           </Link>
           <span className="hidden sm:inline text-white/15">|</span>

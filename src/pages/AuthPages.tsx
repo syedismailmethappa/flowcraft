@@ -8,6 +8,7 @@ import { useAppStore } from '../stores/appStore';
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
   const health = useAppStore((s) => s.backendHealth);
   const apiOrigin = useAppStore((s) => s.apiOrigin);
+  const setPreviewSession = useAppStore((s) => s.setPreviewSession);
   const [checking, setChecking] = useState(false);
 
   const handleRetry = async () => {
@@ -34,7 +35,7 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: str
         <div className="flex items-center justify-center mb-7">
           <Link to="/" className="flex items-center gap-2.5 group">
             <BrandMark className="w-7 h-7 transition-transform duration-200 group-hover:scale-105" />
-            <span className="text-lg font-semibold tracking-tight text-white">X8N AI</span>
+            <span className="text-lg font-semibold tracking-tight text-white">X8N</span>
           </Link>
         </div>
 
@@ -82,7 +83,11 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: str
                     <Link to="/app/settings" className="text-[#FFB3C7] underline">
                       Backend URL
                     </Link>
-                    <Link to="/app" className="text-slate-400 underline">
+                    <Link
+                      to="/app"
+                      onClick={() => setPreviewSession(true)}
+                      className="text-slate-400 underline"
+                    >
                       Preview mode
                     </Link>
                   </div>
@@ -98,7 +103,7 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: str
 
         <p className="mt-6 text-center text-xs text-slate-500">
           <Link to="/" className="hover:text-slate-300 transition-colors">
-            ← Back to X8N AI
+            ← Back to X8N
           </Link>
         </p>
       </div>
@@ -139,7 +144,7 @@ export function SignInPage() {
   };
 
   return (
-    <AuthShell title="Sign in" subtitle="Access your X8N AI workspace and executions.">
+    <AuthShell title="Sign in" subtitle="Access your X8N workspace and executions.">
       <form onSubmit={onSubmit} className="space-y-4">
         <div>
           <label className="block text-xs font-medium text-[var(--fc-text)] mb-1.5">Email</label>

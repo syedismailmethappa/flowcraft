@@ -111,7 +111,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
             <BrandMark className="w-6 h-6 shrink-0" />
             {!sidebarCollapsed && (
               <span className="text-sm font-semibold tracking-tight text-[var(--fc-text)]">
-                X8N AI
+                X8N
               </span>
             )}
           </Link>
@@ -207,7 +207,7 @@ export function DashboardLayout({ title, children }: { title?: string; children:
             <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--fc-border)] shrink-0">
               <Link to="/app" onClick={() => setMobileNavOpen(false)} className="flex items-center gap-2.5">
                 <BrandMark className="w-6 h-6 shrink-0" />
-                <span className="text-sm font-semibold text-[var(--fc-text)]">X8N AI</span>
+                <span className="text-sm font-semibold text-[var(--fc-text)]">X8N</span>
               </Link>
               <button
                 type="button"

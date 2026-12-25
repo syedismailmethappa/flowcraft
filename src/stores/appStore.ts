@@ -35,7 +35,9 @@ interface AppState {
   accessToken: string | null;
   refreshToken: string | null;
   user: UserProfile | null;
+  previewSession: boolean;
   setSession: (access: string, refresh: string | null, user: UserProfile) => void;
+  setPreviewSession: (active: boolean) => void;
   clearSession: () => void;
 
   // Explicitly labeled local preview drafts for offline canvas inspection
@@ -230,9 +232,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   accessToken: null,
   refreshToken: null,
   user: null,
+  previewSession: false,
   setSession: (access, refresh, user) =>
-    set({ accessToken: access, refreshToken: refresh, user }),
-  clearSession: () => set({ accessToken: null, refreshToken: null, user: null }),
+    set({ accessToken: access, refreshToken: refresh, user, previewSession: false }),
+  setPreviewSession: (active) => set({ previewSession: active }),
+  clearSession: () => set({ accessToken: null, refreshToken: null, user: null, previewSession: false }),
 
   localDrafts: loadLocalDrafts(),
   saveLocalDraft: (workflow) => {

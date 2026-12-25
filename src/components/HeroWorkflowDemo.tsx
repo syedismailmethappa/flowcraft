@@ -373,7 +373,7 @@ export function HeroWorkflowDemo() {
               <div className="flex items-center gap-2 shrink-0">
                 <BrandMark className="w-5 h-5" />
                 <span className="text-xs sm:text-[13px] font-semibold text-white tracking-tight">
-                  X8N AI
+                  X8N
                 </span>
               </div>
               <span className="hidden sm:inline text-white/20">|</span>
